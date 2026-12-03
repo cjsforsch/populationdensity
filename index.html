@@ -1,1 +1,1491 @@
+<!DOCTYPE html>
+<html lang="ko" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>전세계 나라별 인구밀도 순위 (2026) | Global Population Density</title>
+  <meta name="description" content="2026년 UN 추계 기준 전세계 나라별 인구밀도 순위, 인터랙티브 세계 지도, 대륙별 필터 및 국가 간 비교 분석 웹앱" />
 
+  <!-- Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- D3.js v7 & TopoJSON Client v3 -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+  <style>
+    /* 커스텀 스크롤바 및 태블릿 터치 최적화 */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
+      font-feature-settings: "tnum" on, "lnum" on;
+    }
+    button, select, input, label {
+      touch-action: manipulation;
+    }
+    #world-map-svg {
+      touch-action: none;
+    }
+    .country-path {
+      transition: fill 0.2s ease, stroke-width 0.15s ease, opacity 0.2s ease;
+      cursor: pointer;
+    }
+    .country-path:hover {
+      stroke: #1e293b;
+      stroke-width: 1.2px;
+      opacity: 0.92;
+    }
+    .dark .country-path:hover {
+      stroke: #f8fafc;
+    }
+    .country-path.selected-country {
+      stroke: #4f46e5 !important;
+      stroke-width: 2.2px !important;
+      filter: drop-shadow(0 0 4px rgba(79, 70, 229, 0.55));
+    }
+    .dark .country-path.selected-country {
+      stroke: #fbbf24 !important;
+      filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.6));
+    }
+    /* 모달 애니메이션 */
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* 가로 스크롤바 숨김 및 터치 관성 스크롤 */
+    .no-scrollbar {
+      -webkit-overflow-scrolling: touch;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .touch-scroll-x {
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- 상단 네비게이션 / 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- 로고 및 타이틀 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              전세계 나라별 인구밀도 순위 <span class="text-indigo-600 dark:text-indigo-400">(2026)</span>
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+              UN WPP 2024 기반
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            UN WPP 2024 (2026년 추계 인구) · 육지 면적(Land Area) 기준 · 전세계 <span id="header-total-count" class="font-semibold text-slate-700 dark:text-slate-300">197</span>개국
+          </p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤: 단위 전환 & 다크모드 (태블릿 최소 44px 터치 타겟) -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- 단위 전환 토글 (km² vs mi²) -->
+        <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" role="group" aria-label="단위 선택">
+          <button id="btn-unit-km" type="button" class="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all active:scale-95 bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm">
+            명/km²
+          </button>
+          <button id="btn-unit-mi" type="button" class="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all active:scale-95 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            명/mi²
+          </button>
+        </div>
+
+        <!-- 다크/라이트 모드 버튼 -->
+        <button id="btn-theme-toggle" type="button" aria-label="테마 전환" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all">
+          <!-- Sun Icon (Dark mode 시 표시) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+          </svg>
+          <!-- Moon Icon (Light mode 시 표시) -->
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+    <!-- 1. 핵심 지표 (KPI) 4개 카드 -->
+    <section aria-label="핵심 요약 지표" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- 카드 1: 세계 최고 인구밀도 -->
+      <button onclick="openCountryModal('MCO')" class="text-left group bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-orange-300 dark:hover:border-orange-700/80 active:scale-[0.98] transition-all">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 최고 인구밀도</span>
+          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">1위</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl">🇲🇨</span>
+          <span class="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">모나코</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <p id="kpi-max-density" class="text-2xl font-extrabold text-orange-600 dark:text-orange-400 tracking-tight">19,044 <span class="text-xs font-medium text-slate-500">명/km²</span></p>
+          <span class="text-xs text-slate-400 group-hover:translate-x-0.5 transition-transform">상세보기 →</span>
+        </div>
+      </button>
+
+      <!-- 카드 2: 세계 최저 인구밀도 -->
+      <button onclick="openCountryModal('MNG')" class="text-left group bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700/80 active:scale-[0.98] transition-all">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 최저 인구밀도</span>
+          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">최저</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl">🇲🇳</span>
+          <span class="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">몽골</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <p id="kpi-min-density" class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 tracking-tight">2.27 <span class="text-xs font-medium text-slate-500">명/km²</span></p>
+          <span class="text-xs text-slate-400 group-hover:translate-x-0.5 transition-transform">상세보기 →</span>
+        </div>
+      </button>
+
+      <!-- 카드 3: 세계 평균 인구밀도 -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 평균 인구밀도</span>
+          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Global</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl">🌍</span>
+          <span class="text-xl font-extrabold text-slate-900 dark:text-white">전세계 기준</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <p id="kpi-avg-density" class="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">60.9 <span class="text-xs font-medium text-slate-500">명/km²</span></p>
+          <span class="text-xs text-slate-500 dark:text-slate-400">인구 약 83억 명</span>
+        </div>
+      </div>
+
+      <!-- 카드 4: 대한민국 하이라이트 -->
+      <button onclick="openCountryModal('KOR')" class="text-left group relative overflow-hidden bg-gradient-to-br from-indigo-600 to-indigo-700 dark:from-indigo-600 dark:to-indigo-900 rounded-2xl p-5 text-white shadow-md hover:shadow-lg active:scale-[0.98] transition-all">
+        <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-100">대한민국 하이라이트</span>
+          <span id="kpi-kor-rank-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-white/20 text-white backdrop-blur-sm">전체 15위</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl">🇰🇷</span>
+          <span class="text-xl font-extrabold text-white">대한민국</span>
+          <span class="text-xs text-indigo-200 font-medium">세계 평균 8.7배</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <p id="kpi-kor-density" class="text-2xl font-extrabold text-white tracking-tight">528.8 <span class="text-xs font-medium text-indigo-200">명/km²</span></p>
+          <span class="text-xs text-indigo-100 group-hover:translate-x-0.5 transition-transform font-medium">상세비교 →</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 2. 인터랙티브 세계 인구밀도 지도 섹션 -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <!-- 지도 헤더 & 줌 컨트롤 -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+            인터랙티브 세계 인구밀도 지도
+            <span class="text-xs font-normal text-slate-500 dark:text-slate-400">(두 손가락 확대/이동 · 국가 탭하여 미리보기)</span>
+          </h2>
+        </div>
+
+        <!-- 줌 컨트롤 버튼 (태블릿 최소 44px 터치 타겟) -->
+        <div class="flex items-center gap-2">
+          <button id="btn-zoom-in" type="button" title="확대" aria-label="지도 확대" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+          </button>
+          <button id="btn-zoom-out" type="button" title="축소" aria-label="지도 축소" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
+          </button>
+          <button id="btn-zoom-reset" type="button" title="초기화" class="min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+            초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 지도 캔버스 영역 -->
+      <div id="map-container" class="relative w-full bg-slate-100/70 dark:bg-slate-950/60 overflow-hidden min-h-[340px] md:min-h-[420px] lg:min-h-[460px]">
+        <!-- 로딩 스피너 -->
+        <div id="map-loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-slate-50/80 dark:bg-slate-950/80">
+          <div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-sm font-medium text-slate-600 dark:text-slate-400">세계 지도 데이터를 불러오는 중...</p>
+        </div>
+
+        <!-- 에러 표시 영역 -->
+        <div id="map-error" class="hidden absolute inset-0 flex-col items-center justify-center gap-3 z-10 p-6 text-center">
+          <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">지도를 불러오지 못했습니다. 네트워크 연결을 확인해주세요.</p>
+          <button onclick="initWorldMap()" class="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">다시 시도</button>
+        </div>
+
+        <!-- D3 SVG가 삽입될 컨테이너 -->
+        <svg id="world-map-svg" class="w-full h-auto block select-none" viewBox="0 0 960 480" preserveAspectRatio="xMidYMid meet"></svg>
+
+        <!-- 컬러 스케일 범례 (좌측 하단) -->
+        <div class="absolute bottom-3 left-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm pointer-events-none">
+          <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center justify-between gap-2">
+            <span>인구밀도 구간</span>
+            <span id="legend-unit-label" class="text-slate-400 font-medium">(명/km²)</span>
+          </div>
+          <div id="map-legend" class="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+            <!-- JS로 동적 생성 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 태블릿 터치 최적화: 선택된 국가 미리보기 바 -->
+      <div id="map-preview-bar" class="hidden px-4 sm:px-5 py-3.5 bg-indigo-50/90 dark:bg-indigo-950/60 border-t border-indigo-200/80 dark:border-indigo-800/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span id="preview-flag" class="text-3xl leading-none shrink-0">🇬🇾</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="preview-name" class="text-base font-extrabold text-slate-900 dark:text-white truncate">가이아나</span>
+                <span id="preview-rank" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-indigo-600 text-white">전체 121위</span>
+                <span id="preview-continent" class="text-xs font-medium text-slate-500 dark:text-slate-400">남아메리카</span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <span>밀도 <strong id="preview-density" class="text-indigo-700 dark:text-indigo-300">4.27 명/km²</strong></span>
+                <span>인구 <strong id="preview-pop" class="text-slate-900 dark:text-white">84만 명</strong></span>
+                <span>면적 <strong id="preview-area" class="text-slate-900 dark:text-white">196,849 km²</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-preview-detail" type="button" class="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition-all">
+              상세 보기 / 비교
+            </button>
+            <button id="btn-preview-close" type="button" aria-label="미리보기 닫기" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 active:scale-95 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP 10 초고밀도 국가 빠른 칩(Chip) -->
+      <div class="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <span class="text-xs font-bold text-slate-600 dark:text-slate-400 shrink-0 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            TOP 10 초고밀도 국가 바로보기:
+          </span>
+          <div id="top10-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+            <!-- JS로 동적 생성 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 대륙별 필터, 검색 및 전체 순위 테이블 -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <!-- 컨트롤 바 -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- 검색창 -->
+          <div class="relative flex-1 max-w-md">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <input id="search-input" type="text" placeholder="국가명(한글/영문) 또는 ISO 코드 검색 (예: 가이아나, 한국, USA)..."
+              class="w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+            <button id="btn-clear-search" type="button" aria-label="검색어 지우기" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+
+          <!-- 우측 옵션: 초소형 도시국가 제외 토글 & 정렬 -->
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- 초소형 도시국가 제외 토글 -->
+            <label class="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer select-none px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 active:scale-[0.98] transition-all">
+              <input id="toggle-exclude-micro" type="checkbox" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 dark:border-slate-600 dark:bg-slate-700">
+              <span class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">초소형 도시국가 제외 <span class="text-slate-400 font-normal">(&lt;1,000km²)</span></span>
+            </label>
+
+            <!-- 정렬 드롭다운 -->
+            <select id="sort-select" aria-label="정렬 기준" class="min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+              <option value="density-desc">인구밀도 높은순</option>
+              <option value="density-asc">인구밀도 낮은순</option>
+              <option value="pop-desc">총인구 많은순</option>
+              <option value="area-desc">국토 면적 넓은순</option>
+              <option value="name-asc">국가명 가나다순</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 대륙 필터 탭 -->
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div id="continent-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+            <!-- JS로 동적 생성 -->
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            검색 결과: <strong id="result-count" class="text-slate-900 dark:text-white">0</strong>개국
+          </div>
+        </div>
+      </div>
+
+      <!-- 반응형 테이블 (태블릿 터치 스크롤 & 스티키 헤더) -->
+      <div class="overflow-x-auto touch-scroll-x max-h-[68vh] overflow-y-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 z-10 shadow-sm">
+            <tr class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3.5 pl-4 sm:pl-6 pr-2 w-16 text-center">순위</th>
+              <th class="py-3.5 px-3">국가</th>
+              <th class="py-3.5 px-3 hidden md:table-cell">대륙</th>
+              <th class="py-3.5 px-3 min-w-[180px]">
+                인구밀도 <span id="th-density-unit" class="normal-case font-medium">(명/km²)</span>
+              </th>
+              <th class="py-3.5 px-3 text-right hidden sm:table-cell">총인구</th>
+              <th class="py-3.5 px-3 text-right hidden lg:table-cell">
+                면적 <span id="th-area-unit" class="normal-case font-medium">(km²)</span>
+              </th>
+              <th class="py-3.5 pl-3 pr-4 sm:pr-6 text-right">세계 평균 대비</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+            <!-- JS로 동적 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 결과 없음 상태 -->
+      <div id="empty-state" class="hidden py-14 text-center px-4">
+        <p class="text-slate-500 dark:text-slate-400 font-medium">조건에 일치하는 국가가 없습니다.</p>
+        <button onclick="resetFilters()" class="mt-3 px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors">
+          필터 초기화
+        </button>
+      </div>
+    </section>
+
+    <!-- 푸터 -->
+    <footer class="pt-4 pb-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+      <p class="font-medium text-slate-600 dark:text-slate-300">데이터 기준: UN WPP 2024 (2026년 추계 인구) · 육지 면적(Land Area, km²) 기준 (총면적 기준 사이트와 일부 수치 차이 발생 가능)</p>
+      <p>포함 범위: UN 193개 회원국 + 바티칸 시국·팔레스타인·대만·코소보 (총 197개국) · 지도 지오메트리: Natural Earth / World Atlas TopoJSON</p>
+      <p>본 웹앱은 단일 HTML 파일로 제작되어 GitHub Pages 등에서 별도 빌드 없이 바로 배포할 수 있습니다.</p>
+    </footer>
+  </main>
+
+  <!-- 지도 호버 플로팅 툴팁 -->
+  <div id="map-tooltip" class="fixed z-40 pointer-events-none hidden bg-slate-900/95 dark:bg-slate-800/95 text-white px-3.5 py-2.5 rounded-xl shadow-xl border border-slate-700/80 backdrop-blur-md text-xs max-w-[240px]">
+    <!-- JS로 내용 업데이트 -->
+  </div>
+
+  <!-- 4. 국가 상세 정보 및 비교 모달 -->
+  <div id="country-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="modal-country-name">
+    <div id="modal-panel" class="modal-animate relative w-full max-w-2xl max-h-[88vh] overflow-y-auto touch-scroll-x bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800">
+      <!-- 모달 헤더 -->
+      <div class="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span id="modal-flag" class="text-4xl leading-none">🇰🇷</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="modal-country-name" class="text-xl font-extrabold text-slate-900 dark:text-white">대한민국</h3>
+              <span id="modal-rank-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">전체 15위</span>
+            </div>
+            <p id="modal-country-sub" class="text-xs text-slate-500 dark:text-slate-400">South Korea · KOR · 아시아</p>
+          </div>
+        </div>
+        <button id="btn-close-modal" type="button" aria-label="닫기" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+
+      <!-- 모달 본문 -->
+      <div class="p-6 space-y-6">
+        <!-- 핵심 수치 3열 그리드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">인구밀도</div>
+            <div id="modal-density" class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">528.8</div>
+            <div id="modal-density-unit" class="text-[11px] text-slate-400">명/km²</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">2026 추계 인구</div>
+            <div id="modal-pop" class="text-xl font-extrabold text-slate-900 dark:text-white">51,600,000</div>
+            <div class="text-[11px] text-slate-400">명</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">국토 면적</div>
+            <div id="modal-area" class="text-xl font-extrabold text-slate-900 dark:text-white">97,600</div>
+            <div id="modal-area-unit" class="text-[11px] text-slate-400">km²</div>
+          </div>
+        </div>
+
+        <!-- 세계 평균 대비 시각화 바 -->
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700 dark:text-slate-300">세계 평균(60.9/km²) 대비 밀도</span>
+            <span id="modal-vs-world" class="font-extrabold text-indigo-600 dark:text-indigo-400">8.68배</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="modal-vs-world-bar" class="h-full bg-gradient-to-r from-teal-500 via-indigo-500 to-orange-500 rounded-full transition-all duration-500" style="width: 50%"></div>
+          </div>
+        </div>
+
+        <!-- 직관적 체감 지표 (1인당 가용 면적 & 축구장 1개당 인원) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/70 dark:border-teal-800/50 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-teal-100 dark:bg-teal-900/70 flex items-center justify-center text-lg shrink-0">📐</div>
+            <div>
+              <div class="text-xs font-semibold text-teal-800 dark:text-teal-300">1인당 가용 면적</div>
+              <div id="modal-area-per-person" class="text-lg font-extrabold text-teal-950 dark:text-teal-100 mt-0.5">1,891 m²</div>
+              <p class="text-[11px] text-teal-700/80 dark:text-teal-400/80 mt-0.5">국토 전체를 국민 수로 나눈 면적</p>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/50 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-orange-100 dark:bg-orange-900/70 flex items-center justify-center text-lg shrink-0">⚽</div>
+            <div>
+              <div class="text-xs font-semibold text-orange-800 dark:text-orange-300">축구장 1개당 거주 인원</div>
+              <div id="modal-football-pitch" class="text-lg font-extrabold text-orange-950 dark:text-orange-100 mt-0.5">3.78 명</div>
+              <p class="text-[11px] text-orange-700/80 dark:text-orange-400/80 mt-0.5">국제 규격 축구장(7,140 m²) 기준</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 다른 국가와 비교하기 섹션 -->
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span>⚖️</span> 다른 국가와 나란히 비교하기
+            </h4>
+            <select id="compare-select" aria-label="비교 국가 선택" class="min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+              <!-- JS로 옵션 채움 -->
+            </select>
+          </div>
+
+          <!-- 비교 막대그래프 영역 -->
+          <div id="compare-bars" class="space-y-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+            <!-- JS로 동적 생성 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 애플리케이션 스크립트 -->
+  <script>
+    /*************************************************************************
+     * 1. 상수 및 2026년 UN WPP 2024 추계 전세계 197개국 데이터셋
+     *    - 범위: UN 193개 회원국 + 바티칸 시국, 팔레스타인, 대만, 코소보 = 197개국
+     *    - id: ISO 3166-1 numeric 3자리 코드 (world-atlas TopoJSON 매칭용)
+     *    - pop: 2026년 7월 추계 인구, area: 육지 면적(Land Area, km²)
+     *************************************************************************/
+    const WORLD_AVG_DENSITY_KM = 60.9; // 2026 세계 평균 인구밀도 (명/km², 육지 면적 기준)
+    const SQKM_TO_SQMI = 0.3861021585; // 1 km² = 0.386102 mi²
+    const DENSITY_KM_TO_MI = 2.58998811; // 1 명/km² = 2.589988 명/mi²
+    const FOOTBALL_PITCH_SQM = 7140; // 국제 규격 축구장 면적 (m²)
+
+    const RAW_COUNTRIES = [
+      // === 아시아 (49개국: UN 47 + 대만 + 팔레스타인) ===
+      { id: "702", iso3: "SGP", ko: "싱가포르", en: "Singapore", flag: "🇸🇬", continent: "아시아", pop: 5905748, area: 683 },
+      { id: "048", iso3: "BHR", ko: "바레인", en: "Bahrain", flag: "🇧🇭", continent: "아시아", pop: 1675572, area: 783 },
+      { id: "462", iso3: "MDV", ko: "몰디브", en: "Maldives", flag: "🇲🇻", continent: "아시아", pop: 531517, area: 300 },
+      { id: "050", iso3: "BGD", ko: "방글라데시", en: "Bangladesh", flag: "🇧🇩", continent: "아시아", pop: 177818044, area: 130170 },
+      { id: "275", iso3: "PSE", ko: "팔레스타인", en: "Palestine", flag: "🇵🇸", continent: "아시아", pop: 5692790, area: 6020 },
+      { id: "158", iso3: "TWN", ko: "대만", en: "Taiwan", flag: "🇹🇼", continent: "아시아", pop: 23011292, area: 35410 },
+      { id: "422", iso3: "LBN", ko: "레바논", en: "Lebanon", flag: "🇱🇧", continent: "아시아", pop: 5850000, area: 10230 },
+      { id: "410", iso3: "KOR", ko: "대한민국", en: "South Korea", flag: "🇰🇷", continent: "아시아", pop: 51600388, area: 98943 },
+      { id: "356", iso3: "IND", ko: "인도", en: "India", flag: "🇮🇳", continent: "아시아", pop: 1476625576, area: 2973190 },
+      { id: "376", iso3: "ISR", ko: "이스라엘", en: "Israel", flag: "🇮🇱", continent: "아시아", pop: 9660000, area: 21640 },
+      { id: "608", iso3: "PHL", ko: "필리핀", en: "Philippines", flag: "🇵🇭", continent: "아시아", pop: 117700000, area: 298170 },
+      { id: "144", iso3: "LKA", ko: "스리랑카", en: "Sri Lanka", flag: "🇱🇰", continent: "아시아", pop: 23250000, area: 61860 },
+      { id: "392", iso3: "JPN", ko: "일본", en: "Japan", flag: "🇯🇵", continent: "아시아", pop: 122427731, area: 376824 },
+      { id: "704", iso3: "VNM", ko: "베트남", en: "Vietnam", flag: "🇻🇳", continent: "아시아", pop: 102200000, area: 313429 },
+      { id: "586", iso3: "PAK", ko: "파키스탄", en: "Pakistan", flag: "🇵🇰", continent: "아시아", pop: 259299792, area: 770880 },
+      { id: "414", iso3: "KWT", ko: "쿠웨이트", en: "Kuwait", flag: "🇰🇼", continent: "아시아", pop: 5050000, area: 17820 },
+      { id: "634", iso3: "QAT", ko: "카타르", en: "Qatar", flag: "🇶🇦", continent: "아시아", pop: 3150000, area: 11490 },
+      { id: "408", iso3: "PRK", ko: "북한", en: "North Korea", flag: "🇰🇵", continent: "아시아", pop: 26620000, area: 120410 },
+      { id: "524", iso3: "NPL", ko: "네팔", en: "Nepal", flag: "🇳🇵", continent: "아시아", pop: 29950000, area: 143350 },
+      { id: "360", iso3: "IDN", ko: "인도네시아", en: "Indonesia", flag: "🇮🇩", continent: "아시아", pop: 287890000, area: 1811570 },
+      { id: "156", iso3: "CHN", ko: "중국", en: "China", flag: "🇨🇳", continent: "아시아", pop: 1412914088, area: 9388211 },
+      { id: "784", iso3: "ARE", ko: "아랍에미리트", en: "United Arab Emirates", flag: "🇦🇪", continent: "아시아", pop: 11450000, area: 71020 },
+      { id: "196", iso3: "CYP", ko: "키프로스", en: "Cyprus", flag: "🇨🇾", continent: "아시아", pop: 1375000, area: 9240 },
+      { id: "764", iso3: "THA", ko: "태국", en: "Thailand", flag: "🇹🇭", continent: "아시아", pop: 71580000, area: 510890 },
+      { id: "760", iso3: "SYR", ko: "시리아", en: "Syria", flag: "🇸🇾", continent: "아시아", pop: 26100000, area: 183630 },
+      { id: "400", iso3: "JOR", ko: "요르단", en: "Jordan", flag: "🇯🇴", continent: "아시아", pop: 11620000, area: 88780 },
+      { id: "031", iso3: "AZE", ko: "아제르바이잔", en: "Azerbaijan", flag: "🇦🇿", continent: "아시아", pop: 10440000, area: 82658 },
+      { id: "792", iso3: "TUR", ko: "튀르키예", en: "Turkey", flag: "🇹🇷", continent: "아시아", pop: 87900000, area: 769630 },
+      { id: "458", iso3: "MYS", ko: "말레이시아", en: "Malaysia", flag: "🇲🇾", continent: "아시아", pop: 36300000, area: 328550 },
+      { id: "368", iso3: "IRQ", ko: "이라크", en: "Iraq", flag: "🇮🇶", continent: "아시아", pop: 47950000, area: 434128 },
+      { id: "051", iso3: "ARM", ko: "아르메니아", en: "Armenia", flag: "🇦🇲", continent: "아시아", pop: 2945000, area: 28470 },
+      { id: "116", iso3: "KHM", ko: "캄보디아", en: "Cambodia", flag: "🇰🇭", continent: "아시아", pop: 17980000, area: 176520 },
+      { id: "626", iso3: "TLS", ko: "동티모르", en: "Timor-Leste", flag: "🇹🇱", continent: "아시아", pop: 1435000, area: 14870 },
+      { id: "096", iso3: "BRN", ko: "브루나이", en: "Brunei", flag: "🇧🇳", continent: "아시아", pop: 469000, area: 5270 },
+      { id: "860", iso3: "UZB", ko: "우즈베키스탄", en: "Uzbekistan", flag: "🇺🇿", continent: "아시아", pop: 37700000, area: 440650 },
+      { id: "104", iso3: "MMR", ko: "미얀마", en: "Myanmar", flag: "🇲🇲", continent: "아시아", pop: 55150000, area: 652670 },
+      { id: "887", iso3: "YEM", ko: "예멘", en: "Yemen", flag: "🇾🇪", continent: "아시아", pop: 42950000, area: 527970 },
+      { id: "762", iso3: "TJK", ko: "타지키스탄", en: "Tajikistan", flag: "🇹🇯", continent: "아시아", pop: 10950000, area: 138790 },
+      { id: "004", iso3: "AFG", ko: "아프가니스탄", en: "Afghanistan", flag: "🇦🇫", continent: "아시아", pop: 44900000, area: 652230 },
+      { id: "364", iso3: "IRN", ko: "이란", en: "Iran", flag: "🇮🇷", continent: "아시아", pop: 93100000, area: 1622500 },
+      { id: "268", iso3: "GEO", ko: "조지아", en: "Georgia", flag: "🇬🇪", continent: "아시아", pop: 3805000, area: 69490 },
+      { id: "417", iso3: "KGZ", ko: "키르기스스탄", en: "Kyrgyzstan", flag: "🇰🇬", continent: "아시아", pop: 7400000, area: 191800 },
+      { id: "418", iso3: "LAO", ko: "라오스", en: "Laos", flag: "🇱🇦", continent: "아시아", pop: 7970000, area: 230800 },
+      { id: "064", iso3: "BTN", ko: "부탄", en: "Bhutan", flag: "🇧🇹", continent: "아시아", pop: 801000, area: 38140 },
+      { id: "512", iso3: "OMN", ko: "오만", en: "Oman", flag: "🇴🇲", continent: "아시아", pop: 5620000, area: 309500 },
+      { id: "682", iso3: "SAU", ko: "사우디아라비아", en: "Saudi Arabia", flag: "🇸🇦", continent: "아시아", pop: 35100000, area: 2149690 },
+      { id: "795", iso3: "TKM", ko: "투르크메니스탄", en: "Turkmenistan", flag: "🇹🇲", continent: "아시아", pop: 7740000, area: 469930 },
+      { id: "398", iso3: "KAZ", ko: "카자흐스탄", en: "Kazakhstan", flag: "🇰🇿", continent: "아시아", pop: 21080000, area: 2699700 },
+      { id: "496", iso3: "MNG", ko: "몽골", en: "Mongolia", flag: "🇲🇳", continent: "아시아", pop: 3555700, area: 1553560 },
+
+      // === 유럽 (45개국: UN 43 + 바티칸 시국 + 코소보) ===
+      { id: "492", iso3: "MCO", ko: "모나코", en: "Monaco", flag: "🇲🇨", continent: "유럽", pop: 38087, area: 1.49 },
+      { id: "470", iso3: "MLT", ko: "몰타", en: "Malta", flag: "🇲🇹", continent: "유럽", pop: 549011, area: 315 },
+      { id: "336", iso3: "VAT", ko: "바티칸 시국", en: "Vatican City", flag: "🇻🇦", continent: "유럽", pop: 506, area: 0.44 },
+      { id: "674", iso3: "SMR", ko: "산마리노", en: "San Marino", flag: "🇸🇲", continent: "유럽", pop: 33560, area: 60 },
+      { id: "528", iso3: "NLD", ko: "네덜란드", en: "Netherlands", flag: "🇳🇱", continent: "유럽", pop: 18420000, area: 33670 },
+      { id: "056", iso3: "BEL", ko: "벨기에", en: "Belgium", flag: "🇧🇪", continent: "유럽", pop: 11780000, area: 30280 },
+      { id: "826", iso3: "GBR", ko: "영국", en: "United Kingdom", flag: "🇬🇧", continent: "유럽", pop: 69750000, area: 241930 },
+      { id: "442", iso3: "LUX", ko: "룩셈부르크", en: "Luxembourg", flag: "🇱🇺", continent: "유럽", pop: 685000, area: 2574 },
+      { id: "438", iso3: "LIE", ko: "리히텐슈타인", en: "Liechtenstein", flag: "🇱🇮", continent: "유럽", pop: 40300, area: 160 },
+      { id: "276", iso3: "DEU", ko: "독일", en: "Germany", flag: "🇩🇪", continent: "유럽", pop: 83950000, area: 349390 },
+      { id: "756", iso3: "CHE", ko: "스위스", en: "Switzerland", flag: "🇨🇭", continent: "유럽", pop: 8990000, area: 39516 },
+      { id: "380", iso3: "ITA", ko: "이탈리아", en: "Italy", flag: "🇮🇹", continent: "유럽", pop: 59050000, area: 295717 },
+      { id: "020", iso3: "AND", ko: "안도라", en: "Andorra", flag: "🇦🇩", continent: "유럽", pop: 83500, area: 470 },
+      { id: "999", iso3: "XKX", ko: "코소보", en: "Kosovo", flag: "🇽🇰", continent: "유럽", pop: 1680000, area: 10887 },
+      { id: "208", iso3: "DNK", ko: "덴마크", en: "Denmark", flag: "🇩🇰", continent: "유럽", pop: 6025000, area: 40000 },
+      { id: "203", iso3: "CZE", ko: "체코", en: "Czechia", flag: "🇨🇿", continent: "유럽", pop: 10680000, area: 77187 },
+      { id: "616", iso3: "POL", ko: "폴란드", en: "Poland", flag: "🇵🇱", continent: "유럽", pop: 38100000, area: 306130 },
+      { id: "250", iso3: "FRA", ko: "프랑스", en: "France", flag: "🇫🇷", continent: "유럽", pop: 66750000, area: 547557 },
+      { id: "620", iso3: "PRT", ko: "포르투갈", en: "Portugal", flag: "🇵🇹", continent: "유럽", pop: 10410000, area: 91606 },
+      { id: "703", iso3: "SVK", ko: "슬로바키아", en: "Slovakia", flag: "🇸🇰", continent: "유럽", pop: 5490000, area: 48088 },
+      { id: "040", iso3: "AUT", ko: "오스트리아", en: "Austria", flag: "🇦🇹", continent: "유럽", pop: 9130000, area: 82520 },
+      { id: "348", iso3: "HUN", ko: "헝가리", en: "Hungary", flag: "🇭🇺", continent: "유럽", pop: 9610000, area: 91260 },
+      { id: "705", iso3: "SVN", ko: "슬로베니아", en: "Slovenia", flag: "🇸🇮", continent: "유럽", pop: 2115000, area: 20136 },
+      { id: "008", iso3: "ALB", ko: "알바니아", en: "Albania", flag: "🇦🇱", continent: "유럽", pop: 2765000, area: 27400 },
+      { id: "724", iso3: "ESP", ko: "스페인", en: "Spain", flag: "🇪🇸", continent: "유럽", pop: 47880000, area: 499556 },
+      { id: "498", iso3: "MDA", ko: "몰도바", en: "Moldova", flag: "🇲🇩", continent: "유럽", pop: 2990000, area: 32885 },
+      { id: "642", iso3: "ROU", ko: "루마니아", en: "Romania", flag: "🇷🇴", continent: "유럽", pop: 18850000, area: 230080 },
+      { id: "688", iso3: "SRB", ko: "세르비아", en: "Serbia", flag: "🇷🇸", continent: "유럽", pop: 6680000, area: 84090 },
+      { id: "372", iso3: "IRL", ko: "아일랜드", en: "Ireland", flag: "🇮🇪", continent: "유럽", pop: 5360000, area: 68890 },
+      { id: "300", iso3: "GRC", ko: "그리스", en: "Greece", flag: "🇬🇷", continent: "유럽", pop: 9930000, area: 128900 },
+      { id: "807", iso3: "MKD", ko: "북마케도니아", en: "North Macedonia", flag: "🇲🇰", continent: "유럽", pop: 1815000, area: 25220 },
+      { id: "191", iso3: "HRV", ko: "크로아티아", en: "Croatia", flag: "🇭🇷", continent: "유럽", pop: 3840000, area: 55960 },
+      { id: "804", iso3: "UKR", ko: "우크라이나", en: "Ukraine", flag: "🇺🇦", continent: "유럽", pop: 39100000, area: 579400 },
+      { id: "070", iso3: "BIH", ko: "보스니아 헤르체고비나", en: "Bosnia and Herzegovina", flag: "🇧🇦", continent: "유럽", pop: 3130000, area: 51200 },
+      { id: "100", iso3: "BGR", ko: "불가리아", en: "Bulgaria", flag: "🇧🇬", continent: "유럽", pop: 6690000, area: 108560 },
+      { id: "499", iso3: "MNE", ko: "몬테네그로", en: "Montenegro", flag: "🇲🇪", continent: "유럽", pop: 632000, area: 13450 },
+      { id: "440", iso3: "LTU", ko: "리투아니아", en: "Lithuania", flag: "🇱🇹", continent: "유럽", pop: 2820000, area: 62620 },
+      { id: "112", iso3: "BLR", ko: "벨라루스", en: "Belarus", flag: "🇧🇾", continent: "유럽", pop: 8960000, area: 202980 },
+      { id: "233", iso3: "EST", ko: "에스토니아", en: "Estonia", flag: "🇪🇪", continent: "유럽", pop: 1345000, area: 42750 },
+      { id: "428", iso3: "LVA", ko: "라트비아", en: "Latvia", flag: "🇱🇻", continent: "유럽", pop: 1845000, area: 62230 },
+      { id: "752", iso3: "SWE", ko: "스웨덴", en: "Sweden", flag: "🇸🇪", continent: "유럽", pop: 10710000, area: 407284 },
+      { id: "246", iso3: "FIN", ko: "핀란드", en: "Finland", flag: "🇫🇮", continent: "유럽", pop: 5640000, area: 303940 },
+      { id: "578", iso3: "NOR", ko: "노르웨이", en: "Norway", flag: "🇳🇴", continent: "유럽", pop: 5650000, area: 364285 },
+      { id: "643", iso3: "RUS", ko: "러시아", en: "Russia", flag: "🇷🇺", continent: "유럽", pop: 143394458, area: 16376870 },
+      { id: "352", iso3: "ISL", ko: "아이슬란드", en: "Iceland", flag: "🇮🇸", continent: "유럽", pop: 402000, area: 100830 },
+
+      // === 아프리카 (54개국) ===
+      { id: "480", iso3: "MUS", ko: "모리셔스", en: "Mauritius", flag: "🇲🇺", continent: "아프리카", pop: 1265059, area: 2030 },
+      { id: "646", iso3: "RWA", ko: "르완다", en: "Rwanda", flag: "🇷🇼", continent: "아프리카", pop: 14750000, area: 24670 },
+      { id: "108", iso3: "BDI", ko: "부룬디", en: "Burundi", flag: "🇧🇮", continent: "아프리카", pop: 14550000, area: 25680 },
+      { id: "174", iso3: "COM", ko: "코모로", en: "Comoros", flag: "🇰🇲", continent: "아프리카", pop: 899000, area: 1861 },
+      { id: "690", iso3: "SYC", ko: "세이셸", en: "Seychelles", flag: "🇸🇨", continent: "아프리카", pop: 135000, area: 460 },
+      { id: "270", iso3: "GMB", ko: "감비아", en: "Gambia", flag: "🇬🇲", continent: "아프리카", pop: 2885000, area: 10120 },
+      { id: "566", iso3: "NGA", ko: "나이지리아", en: "Nigeria", flag: "🇳🇬", continent: "아프리카", pop: 242431832, area: 910770 },
+      { id: "800", iso3: "UGA", ko: "우간다", en: "Uganda", flag: "🇺🇬", continent: "아프리카", pop: 52700000, area: 200520 },
+      { id: "678", iso3: "STP", ko: "상투메 프린시페", en: "São Tomé and Príncipe", flag: "🇸🇹", continent: "아프리카", pop: 245000, area: 960 },
+      { id: "454", iso3: "MWI", ko: "말라위", en: "Malawi", flag: "🇲🇼", continent: "아프리카", pop: 22750000, area: 94280 },
+      { id: "768", iso3: "TGO", ko: "토고", en: "Togo", flag: "🇹🇬", continent: "아프리카", pop: 9920000, area: 54390 },
+      { id: "288", iso3: "GHA", ko: "가나", en: "Ghana", flag: "🇬🇭", continent: "아프리카", pop: 35700000, area: 227540 },
+      { id: "132", iso3: "CPV", ko: "카보베르데", en: "Cabo Verde", flag: "🇨🇻", continent: "아프리카", pop: 530000, area: 4030 },
+      { id: "204", iso3: "BEN", ko: "베냉", en: "Benin", flag: "🇧🇯", continent: "아프리카", pop: 15150000, area: 112760 },
+      { id: "694", iso3: "SLE", ko: "시에라리온", en: "Sierra Leone", flag: "🇸🇱", continent: "아프리카", pop: 8990000, area: 72180 },
+      { id: "231", iso3: "ETH", ko: "에티오피아", en: "Ethiopia", flag: "🇪🇹", continent: "아프리카", pop: 138900000, area: 1128571 },
+      { id: "818", iso3: "EGY", ko: "이집트", en: "Egypt", flag: "🇪🇬", continent: "아프리카", pop: 120100000, area: 995450 },
+      { id: "384", iso3: "CIV", ko: "코트디부아르", en: "Côte d'Ivoire", flag: "🇨🇮", continent: "아프리카", pop: 33450000, area: 318000 },
+      { id: "404", iso3: "KEN", ko: "케냐", en: "Kenya", flag: "🇰🇪", continent: "아프리카", pop: 58600000, area: 569140 },
+      { id: "686", iso3: "SEN", ko: "세네갈", en: "Senegal", flag: "🇸🇳", continent: "아프리카", pop: 19350000, area: 192530 },
+      { id: "854", iso3: "BFA", ko: "부르키나파소", en: "Burkina Faso", flag: "🇧🇫", continent: "아프리카", pop: 24600000, area: 273600 },
+      { id: "504", iso3: "MAR", ko: "모로코", en: "Morocco", flag: "🇲🇦", continent: "아프리카", pop: 38750000, area: 446300 },
+      { id: "834", iso3: "TZA", ko: "탄자니아", en: "Tanzania", flag: "🇹🇿", continent: "아프리카", pop: 72500000, area: 885800 },
+      { id: "788", iso3: "TUN", ko: "튀니지", en: "Tunisia", flag: "🇹🇳", continent: "아프리카", pop: 12410000, area: 155360 },
+      { id: "426", iso3: "LSO", ko: "레소토", en: "Lesotho", flag: "🇱🇸", continent: "아프리카", pop: 2390000, area: 30360 },
+      { id: "624", iso3: "GNB", ko: "기니비사우", en: "Guinea-Bissau", flag: "🇬🇼", continent: "아프리카", pop: 2295000, area: 28120 },
+      { id: "748", iso3: "SWZ", ko: "에스와티니", en: "Eswatini", flag: "🇸🇿", continent: "아프리카", pop: 1265000, area: 17200 },
+      { id: "226", iso3: "GNQ", ko: "적도 기니", en: "Equatorial Guinea", flag: "🇬🇶", continent: "아프리카", pop: 1985000, area: 28050 },
+      { id: "120", iso3: "CMR", ko: "카메룬", en: "Cameroon", flag: "🇨🇲", continent: "아프리카", pop: 30600000, area: 472710 },
+      { id: "324", iso3: "GIN", ko: "기니", en: "Guinea", flag: "🇬🇳", continent: "아프리카", pop: 15450000, area: 245720 },
+      { id: "430", iso3: "LBR", ko: "라이베리아", en: "Liberia", flag: "🇱🇷", continent: "아프리카", pop: 5860000, area: 96320 },
+      { id: "450", iso3: "MDG", ko: "마다가스카르", en: "Madagascar", flag: "🇲🇬", continent: "아프리카", pop: 33500000, area: 581800 },
+      { id: "710", iso3: "ZAF", ko: "남아프리카 공화국", en: "South Africa", flag: "🇿🇦", continent: "아프리카", pop: 65400000, area: 1213090 },
+      { id: "262", iso3: "DJI", ko: "지부티", en: "Djibouti", flag: "🇩🇯", continent: "아프리카", pop: 1200000, area: 23180 },
+      { id: "180", iso3: "COD", ko: "콩고 민주 공화국", en: "DR Congo", flag: "🇨🇩", continent: "아프리카", pop: 116400000, area: 2267050 },
+      { id: "508", iso3: "MOZ", ko: "모잠비크", en: "Mozambique", flag: "🇲🇿", continent: "아프리카", pop: 36650000, area: 786380 },
+      { id: "716", iso3: "ZWE", ko: "짐바브웨", en: "Zimbabwe", flag: "🇿🇼", continent: "아프리카", pop: 17250000, area: 386850 },
+      { id: "232", iso3: "ERI", ko: "에리트레아", en: "Eritrea", flag: "🇪🇷", continent: "아프리카", pop: 3680000, area: 121041 },
+      { id: "024", iso3: "AGO", ko: "앙골라", en: "Angola", flag: "🇦🇴", continent: "아프리카", pop: 40200000, area: 1246700 },
+      { id: "706", iso3: "SOM", ko: "소말리아", en: "Somalia", flag: "🇸🇴", continent: "아프리카", pop: 20250000, area: 627340 },
+      { id: "894", iso3: "ZMB", ko: "잠비아", en: "Zambia", flag: "🇿🇲", continent: "아프리카", pop: 22500000, area: 743390 },
+      { id: "729", iso3: "SDN", ko: "수단", en: "Sudan", flag: "🇸🇩", continent: "아프리카", pop: 52900000, area: 1868000 },
+      { id: "562", iso3: "NER", ko: "니제르", en: "Niger", flag: "🇳🇪", continent: "아프리카", pop: 28900000, area: 1266700 },
+      { id: "466", iso3: "MLI", ko: "말리", en: "Mali", flag: "🇲🇱", continent: "아프리카", pop: 25950000, area: 1220190 },
+      { id: "012", iso3: "DZA", ko: "알제리", en: "Algeria", flag: "🇩🇿", continent: "아프리카", pop: 48100000, area: 2381741 },
+      { id: "728", iso3: "SSD", ko: "남수단", en: "South Sudan", flag: "🇸🇸", continent: "아프리카", pop: 12450000, area: 631930 },
+      { id: "178", iso3: "COG", ko: "콩고 공화국", en: "Republic of the Congo", flag: "🇨🇬", continent: "아프리카", pop: 6650000, area: 341500 },
+      { id: "148", iso3: "TCD", ko: "차드", en: "Chad", flag: "🇹🇩", continent: "아프리카", pop: 21650000, area: 1259200 },
+      { id: "266", iso3: "GAB", ko: "가봉", en: "Gabon", flag: "🇬🇦", continent: "아프리카", pop: 2645000, area: 257670 },
+      { id: "140", iso3: "CAF", ko: "중앙아프리카 공화국", en: "Central African Republic", flag: "🇨🇫", continent: "아프리카", pop: 5690000, area: 622980 },
+      { id: "478", iso3: "MRT", ko: "모리타니", en: "Mauritania", flag: "🇲🇷", continent: "아프리카", pop: 5460000, area: 1030700 },
+      { id: "072", iso3: "BWA", ko: "보츠와나", en: "Botswana", flag: "🇧🇼", continent: "아프리카", pop: 2600000, area: 566730 },
+      { id: "434", iso3: "LBY", ko: "리비아", en: "Libya", flag: "🇱🇾", continent: "아프리카", pop: 7530000, area: 1759540 },
+      { id: "516", iso3: "NAM", ko: "나미비아", en: "Namibia", flag: "🇳🇦", continent: "아프리카", pop: 3150000, area: 823290 },
+
+      // === 북아메리카 (23개국) ===
+      { id: "052", iso3: "BRB", ko: "바베이도스", en: "Barbados", flag: "🇧🇧", continent: "북아메리카", pop: 282724, area: 430 },
+      { id: "332", iso3: "HTI", ko: "아이티", en: "Haiti", flag: "🇭🇹", continent: "북아메리카", pop: 12030000, area: 27560 },
+      { id: "308", iso3: "GRD", ko: "그레나다", en: "Grenada", flag: "🇬🇩", continent: "북아메리카", pop: 117500, area: 340 },
+      { id: "222", iso3: "SLV", ko: "엘살바도르", en: "El Salvador", flag: "🇸🇻", continent: "북아메리카", pop: 6390000, area: 20720 },
+      { id: "662", iso3: "LCA", ko: "세인트루시아", en: "Saint Lucia", flag: "🇱🇨", continent: "북아메리카", pop: 180500, area: 610 },
+      { id: "780", iso3: "TTO", ko: "트리니다드 토바고", en: "Trinidad and Tobago", flag: "🇹🇹", continent: "북아메리카", pop: 1515000, area: 5130 },
+      { id: "388", iso3: "JAM", ko: "자메이카", en: "Jamaica", flag: "🇯🇲", continent: "북아메리카", pop: 2837000, area: 10830 },
+      { id: "670", iso3: "VCT", ko: "세인트빈센트 그레나딘", en: "Saint Vincent and the Grenadines", flag: "🇻🇨", continent: "북아메리카", pop: 99500, area: 390 },
+      { id: "214", iso3: "DOM", ko: "도미니카 공화국", en: "Dominican Republic", flag: "🇩🇴", continent: "북아메리카", pop: 11610000, area: 48310 },
+      { id: "028", iso3: "ATG", ko: "앤티가 바부다", en: "Antigua and Barbuda", flag: "🇦🇬", continent: "북아메리카", pop: 94600, area: 440 },
+      { id: "659", iso3: "KNA", ko: "세인트키츠 네비스", en: "Saint Kitts and Nevis", flag: "🇰🇳", continent: "북아메리카", pop: 47000, area: 260 },
+      { id: "320", iso3: "GTM", ko: "과테말라", en: "Guatemala", flag: "🇬🇹", continent: "북아메리카", pop: 18950000, area: 107160 },
+      { id: "192", iso3: "CUB", ko: "쿠바", en: "Cuba", flag: "🇨🇺", continent: "북아메리카", pop: 10910000, area: 103800 },
+      { id: "188", iso3: "CRI", ko: "코스타리카", en: "Costa Rica", flag: "🇨🇷", continent: "북아메리카", pop: 5175000, area: 51060 },
+      { id: "340", iso3: "HND", ko: "온두라스", en: "Honduras", flag: "🇭🇳", continent: "북아메리카", pop: 11180000, area: 111890 },
+      { id: "212", iso3: "DMA", ko: "도미니카 연방", en: "Dominica", flag: "🇩🇲", continent: "북아메리카", pop: 65800, area: 750 },
+      { id: "484", iso3: "MEX", ko: "멕시코", en: "Mexico", flag: "🇲🇽", continent: "북아메리카", pop: 132900000, area: 1943950 },
+      { id: "591", iso3: "PAN", ko: "파나마", en: "Panama", flag: "🇵🇦", continent: "북아메리카", pop: 4620000, area: 74180 },
+      { id: "558", iso3: "NIC", ko: "니카라과", en: "Nicaragua", flag: "🇳🇮", continent: "북아메리카", pop: 7100000, area: 120340 },
+      { id: "044", iso3: "BHS", ko: "바하마", en: "Bahamas", flag: "🇧🇸", continent: "북아메리카", pop: 405000, area: 10010 },
+      { id: "840", iso3: "USA", ko: "미국", en: "United States", flag: "🇺🇸", continent: "북아메리카", pop: 349035494, area: 9147420 },
+      { id: "084", iso3: "BLZ", ko: "벨리즈", en: "Belize", flag: "🇧🇿", continent: "북아메리카", pop: 428000, area: 22810 },
+      { id: "124", iso3: "CAN", ko: "캐나다", en: "Canada", flag: "🇨🇦", continent: "북아메리카", pop: 40500000, area: 9093510 },
+
+      // === 남아메리카 (12개국) ===
+      { id: "218", iso3: "ECU", ko: "에콰도르", en: "Ecuador", flag: "🇪🇨", continent: "남아메리카", pop: 18440000, area: 248360 },
+      { id: "170", iso3: "COL", ko: "콜롬비아", en: "Colombia", flag: "🇨🇴", continent: "남아메리카", pop: 53900000, area: 1109500 },
+      { id: "862", iso3: "VEN", ko: "베네수엘라", en: "Venezuela", flag: "🇻🇪", continent: "남아메리카", pop: 28650000, area: 882050 },
+      { id: "604", iso3: "PER", ko: "페루", en: "Peru", flag: "🇵🇪", continent: "남아메리카", pop: 34950000, area: 1280000 },
+      { id: "152", iso3: "CHL", ko: "칠레", en: "Chile", flag: "🇨🇱", continent: "남아메리카", pop: 19950000, area: 743532 },
+      { id: "076", iso3: "BRA", ko: "브라질", en: "Brazil", flag: "🇧🇷", continent: "남아메리카", pop: 213562666, area: 8358140 },
+      { id: "858", iso3: "URY", ko: "우루과이", en: "Uruguay", flag: "🇺🇾", continent: "남아메리카", pop: 3380000, area: 175020 },
+      { id: "600", iso3: "PRY", ko: "파라과이", en: "Paraguay", flag: "🇵🇾", continent: "남아메리카", pop: 7090000, area: 397300 },
+      { id: "032", iso3: "ARG", ko: "아르헨티나", en: "Argentina", flag: "🇦🇷", continent: "남아메리카", pop: 46000000, area: 2736690 },
+      { id: "068", iso3: "BOL", ko: "볼리비아", en: "Bolivia", flag: "🇧🇴", continent: "남아메리카", pop: 12750000, area: 1083300 },
+      { id: "328", iso3: "GUY", ko: "가이아나", en: "Guyana", flag: "🇬🇾", continent: "남아메리카", pop: 836000, area: 196849 },
+      { id: "740", iso3: "SUR", ko: "수리남", en: "Suriname", flag: "🇸🇷", continent: "남아메리카", pop: 645000, area: 156000 },
+
+      // === 오세아니아 (14개국) ===
+      { id: "520", iso3: "NRU", ko: "나우루", en: "Nauru", flag: "🇳🇷", continent: "오세아니아", pop: 12100, area: 20 },
+      { id: "798", iso3: "TUV", ko: "투발루", en: "Tuvalu", flag: "🇹🇻", continent: "오세아니아", pop: 9500, area: 30 },
+      { id: "584", iso3: "MHL", ko: "마셜 제도", en: "Marshall Islands", flag: "🇲🇭", continent: "오세아니아", pop: 36500, area: 180 },
+      { id: "296", iso3: "KIR", ko: "키리바시", en: "Kiribati", flag: "🇰🇮", continent: "오세아니아", pop: 138500, area: 810 },
+      { id: "583", iso3: "FSM", ko: "미크로네시아 연방", en: "Micronesia", flag: "🇫🇲", continent: "오세아니아", pop: 114000, area: 700 },
+      { id: "776", iso3: "TON", ko: "통가", en: "Tonga", flag: "🇹🇴", continent: "오세아니아", pop: 103500, area: 720 },
+      { id: "882", iso3: "WSM", ko: "사모아", en: "Samoa", flag: "🇼🇸", continent: "오세아니아", pop: 221000, area: 2780 },
+      { id: "242", iso3: "FJI", ko: "피지", en: "Fiji", flag: "🇫🇯", continent: "오세아니아", pop: 938000, area: 18270 },
+      { id: "585", iso3: "PLW", ko: "팔라우", en: "Palau", flag: "🇵🇼", continent: "오세아니아", pop: 17600, area: 460 },
+      { id: "090", iso3: "SLB", ko: "솔로몬 제도", en: "Solomon Islands", flag: "🇸🇧", continent: "오세아니아", pop: 858000, area: 27990 },
+      { id: "548", iso3: "VUT", ko: "바누아투", en: "Vanuatu", flag: "🇻🇺", continent: "오세아니아", pop: 343000, area: 12190 },
+      { id: "598", iso3: "PNG", ko: "파푸아뉴기니", en: "Papua New Guinea", flag: "🇵🇬", continent: "오세아니아", pop: 10950000, area: 452860 },
+      { id: "554", iso3: "NZL", ko: "뉴질랜드", en: "New Zealand", flag: "🇳🇿", continent: "오세아니아", pop: 5290000, area: 263310 },
+      { id: "036", iso3: "AUS", ko: "호주", en: "Australia", flag: "🇦🇺", continent: "오세아니아", pop: 27250000, area: 7682300 }
+    ];
+
+    // 인구밀도 계산 및 전체 순위 부여 (높은 순)
+    const COUNTRIES = RAW_COUNTRIES.map(c => ({
+      ...c,
+      id: String(c.id).padStart(3, '0'),
+      density: c.pop / c.area
+    })).sort((a, b) => b.density - a.density).map((c, idx) => ({
+      ...c,
+      globalRank: idx + 1
+    }));
+
+    // 빠른 조회용 Map (ISO3, TopoJSON Numeric ID, 영문명 Fallback)
+    const COUNTRY_BY_ISO3 = new Map(COUNTRIES.map(c => [c.iso3, c]));
+    const COUNTRY_BY_ID = new Map(COUNTRIES.map(c => [c.id, c]));
+    const COUNTRY_BY_NAME_FALLBACK = new Map([
+      ['kosovo', COUNTRY_BY_ISO3.get('XKX')],
+      ['somaliland', COUNTRY_BY_ISO3.get('SOM')],
+      ['n. cyprus', COUNTRY_BY_ISO3.get('CYP')],
+      ['northern cyprus', COUNTRY_BY_ISO3.get('CYP')]
+    ]);
+
+    function resolveCountryFromFeature(feature) {
+      if (!feature) return null;
+      if (feature.id != null) {
+        const idStr = String(feature.id).padStart(3, '0');
+        const byId = COUNTRY_BY_ID.get(idStr);
+        if (byId) return byId;
+      }
+      const propName = feature.properties?.name?.toLowerCase?.();
+      if (propName && COUNTRY_BY_NAME_FALLBACK.has(propName)) {
+        return COUNTRY_BY_NAME_FALLBACK.get(propName);
+      }
+      return null;
+    }
+
+    /*************************************************************************
+     * 2. 애플리케이션 전역 상태 및 색상/대륙 상수
+     *************************************************************************/
+    const state = {
+      unit: 'km',             // 'km' | 'mi'
+      continent: '전체',
+      search: '',
+      excludeMicro: false,
+      sortBy: 'density-desc',
+      selectedIso3: null,
+      compareIso3: 'KOR',
+      previewIso3: null
+    };
+
+    const CONTINENTS = ['전체', '아시아', '유럽', '아프리카', '북아메리카', '남아메리카', '오세아니아'];
+
+    const COLOR_STEPS = [
+      { max: 25,       color: '#ccfbf1', darkColor: '#134e4a', labelKm: '~25',     labelMi: '~65' },
+      { max: 75,       color: '#5eead4', darkColor: '#0f766e', labelKm: '25~75',   labelMi: '65~195' },
+      { max: 150,      color: '#fde047', darkColor: '#a16207', labelKm: '75~150',  labelMi: '195~390' },
+      { max: 300,      color: '#fb923c', darkColor: '#c2410c', labelKm: '150~300', labelMi: '390~780' },
+      { max: 600,      color: '#f97316', darkColor: '#ea580c', labelKm: '300~600', labelMi: '780~1,550' },
+      { max: Infinity, color: '#dc2626', darkColor: '#ef4444', labelKm: '600+',    labelMi: '1,550+' }
+    ];
+
+    /*************************************************************************
+     * 3. 단위 변환 및 포맷팅 유틸리티 함수
+     *************************************************************************/
+    function getDensityValue(densityKm) {
+      return state.unit === 'km' ? densityKm : densityKm * DENSITY_KM_TO_MI;
+    }
+
+    function getAreaValue(areaKm) {
+      return state.unit === 'km' ? areaKm : areaKm * SQKM_TO_SQMI;
+    }
+
+    function formatDensity(densityKm) {
+      const val = getDensityValue(densityKm);
+      if (val >= 1000) return Math.round(val).toLocaleString('ko-KR');
+      if (val >= 10) return val.toLocaleString('ko-KR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+      return val.toLocaleString('ko-KR', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+    }
+
+    function formatArea(areaKm) {
+      const val = getAreaValue(areaKm);
+      if (val < 10) return val.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+      return Math.round(val).toLocaleString('ko-KR');
+    }
+
+    function formatPop(pop) {
+      return Math.round(pop).toLocaleString('ko-KR');
+    }
+
+    function formatPopCompact(pop) {
+      if (pop >= 100000000) return (pop / 100000000).toFixed(2) + '억';
+      if (pop >= 10000) return Math.round(pop / 10000).toLocaleString('ko-KR') + '만';
+      return pop.toLocaleString('ko-KR');
+    }
+
+    function getUnitLabel() {
+      return state.unit === 'km' ? '명/km²' : '명/mi²';
+    }
+
+    function getAreaUnitLabel() {
+      return state.unit === 'km' ? 'km²' : 'mi²';
+    }
+
+    function getColorForDensity(densityKm) {
+      const isDark = document.documentElement.classList.contains('dark');
+      if (densityKm == null) return isDark ? '#1e293b' : '#e2e8f0';
+      for (const step of COLOR_STEPS) {
+        if (densityKm < step.max) {
+          return isDark ? step.darkColor : step.color;
+        }
+      }
+      return isDark ? COLOR_STEPS[COLOR_STEPS.length - 1].darkColor : COLOR_STEPS[COLOR_STEPS.length - 1].color;
+    }
+
+    /*************************************************************************
+     * 4. UI 렌더링 함수 (KPI, 범례, TOP 10 칩, 대륙 탭, 테이블)
+     *************************************************************************/
+    function updateKPIs() {
+      const unitStr = getUnitLabel();
+      const mco = COUNTRY_BY_ISO3.get('MCO');
+      const mng = COUNTRY_BY_ISO3.get('MNG');
+      const kor = COUNTRY_BY_ISO3.get('KOR');
+
+      document.getElementById('kpi-max-density').innerHTML = `${formatDensity(mco.density)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
+      document.getElementById('kpi-min-density').innerHTML = `${formatDensity(mng.density)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
+      document.getElementById('kpi-avg-density').innerHTML = `${formatDensity(WORLD_AVG_DENSITY_KM)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
+      document.getElementById('kpi-kor-density').innerHTML = `${formatDensity(kor.density)} <span class="text-xs font-medium text-indigo-200">${unitStr}</span>`;
+      document.getElementById('kpi-kor-rank-badge').textContent = `전체 ${kor.globalRank}위`;
+    }
+
+    function renderLegend() {
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('legend-unit-label').textContent = `(${getUnitLabel()})`;
+      const container = document.getElementById('map-legend');
+      container.innerHTML = COLOR_STEPS.map(step => `
+        <div class="flex items-center gap-1">
+          <span class="w-3 h-3 rounded-sm inline-block border border-black/10 dark:border-white/10" style="background-color: ${isDark ? step.darkColor : step.color}"></span>
+          <span>${state.unit === 'km' ? step.labelKm : step.labelMi}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderTop10Chips() {
+      const top10 = COUNTRIES.slice(0, 10);
+      const container = document.getElementById('top10-chips');
+      container.innerHTML = top10.map(c => `
+        <button onclick="openCountryModal('${c.iso3}')" class="shrink-0 min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 active:scale-95 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-all">
+          <span class="text-[10px] font-bold text-orange-600 dark:text-orange-400">#${c.globalRank}</span>
+          <span>${c.flag}</span>
+          <span>${c.ko}</span>
+          <span class="text-[11px] text-slate-400 font-normal">${formatDensity(c.density)}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderContinentTabs() {
+      const container = document.getElementById('continent-tabs');
+      container.innerHTML = CONTINENTS.map(cont => {
+        const active = state.continent === cont;
+        return `
+          <button onclick="setContinent('${cont}')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition-all ${
+            active
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
+          }">
+            ${cont}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function getFilteredCountries() {
+      const q = state.search.trim().toLowerCase();
+      let list = COUNTRIES.filter(c => {
+        if (state.excludeMicro && c.area < 1000) return false;
+        if (state.continent !== '전체' && c.continent !== state.continent) return false;
+        if (q) {
+          const match = c.ko.toLowerCase().includes(q) ||
+                        c.en.toLowerCase().includes(q) ||
+                        c.iso3.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      });
+
+      // 정렬
+      list.sort((a, b) => {
+        switch (state.sortBy) {
+          case 'density-desc': return b.density - a.density;
+          case 'density-asc': return a.density - b.density;
+          case 'pop-desc': return b.pop - a.pop;
+          case 'area-desc': return b.area - a.area;
+          case 'name-asc': return a.ko.localeCompare(b.ko, 'ko');
+          default: return b.density - a.density;
+        }
+      });
+
+      return list;
+    }
+
+    function renderTable() {
+      const list = getFilteredCountries();
+      document.getElementById('result-count').textContent = list.length;
+      document.getElementById('th-density-unit').textContent = `(${getUnitLabel()})`;
+      document.getElementById('th-area-unit').textContent = `(${getAreaUnitLabel()})`;
+
+      const tbody = document.getElementById('ranking-tbody');
+      const emptyState = document.getElementById('empty-state');
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      // 로그 스케일 시각화 바 최대값 기준 (모나코 ~19,044)
+      const maxLog = Math.log10(COUNTRIES[0].density + 1);
+
+      tbody.innerHTML = list.map((c, index) => {
+        const displayRank = state.excludeMicro || state.continent !== '전체' || state.sortBy !== 'density-desc'
+          ? index + 1
+          : c.globalRank;
+
+        const barPercent = Math.max(4, Math.min(100, (Math.log10(c.density + 1) / maxLog) * 100));
+        const ratio = c.density / WORLD_AVG_DENSITY_KM;
+        const ratioStr = ratio >= 10 ? `${ratio.toFixed(1)}x` : `${ratio.toFixed(2)}x`;
+        const isKor = c.iso3 === 'KOR';
+
+        // 순위 배지 스타일
+        let rankBadgeClass = 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+        if (displayRank === 1) rankBadgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300';
+        else if (displayRank === 2) rankBadgeClass = 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200';
+        else if (displayRank === 3) rankBadgeClass = 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-300';
+
+        // 배수 뱃지 색상
+        const ratioColor = ratio >= 3
+          ? 'text-orange-600 dark:text-orange-400 font-bold'
+          : ratio >= 1
+            ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+            : 'text-teal-600 dark:text-teal-400 font-medium';
+
+        return `
+          <tr onclick="openCountryModal('${c.iso3}')" class="cursor-pointer transition-colors hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 active:bg-indigo-100/70 dark:active:bg-indigo-900/40 ${isKor ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''}">
+            <td class="py-4 pl-4 sm:pl-6 pr-2 text-center">
+              <span class="inline-flex items-center justify-center min-w-[30px] h-7 px-1.5 rounded-lg text-xs font-bold ${rankBadgeClass}">
+                ${displayRank}
+              </span>
+            </td>
+            <td class="py-4 px-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl leading-none">${c.flag}</span>
+                <div>
+                  <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    ${c.ko}
+                    ${isKor ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-600 text-white">KR</span>' : ''}
+                  </div>
+                  <div class="text-xs text-slate-400">${c.en} <span class="text-[10px]">· ${c.iso3}</span></div>
+                </div>
+              </div>
+            </td>
+            <td class="py-3.5 px-3 hidden md:table-cell">
+              <span class="inline-flex px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                ${c.continent}
+              </span>
+            </td>
+            <td class="py-3.5 px-3">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-extrabold text-slate-900 dark:text-white">${formatDensity(c.density)}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${barPercent}%; background-color: ${getColorForDensity(c.density)}"></div>
+              </div>
+            </td>
+            <td class="py-3.5 px-3 text-right hidden sm:table-cell font-medium text-slate-700 dark:text-slate-300">
+              ${formatPop(c.pop)}
+            </td>
+            <td class="py-3.5 px-3 text-right hidden lg:table-cell font-medium text-slate-600 dark:text-slate-400">
+              ${formatArea(c.area)}
+            </td>
+            <td class="py-3.5 pl-3 pr-4 sm:pr-6 text-right ${ratioColor}">
+              ${ratioStr}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 5. D3.js 인터랙티브 세계 지도 (Choropleth Map)
+     *************************************************************************/
+    let mapSvg, mapG, mapZoom, mapPaths;
+
+    async function initWorldMap() {
+      const loadingEl = document.getElementById('map-loading');
+      const errorEl = document.getElementById('map-error');
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+
+      try {
+        const world = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+        const countriesGeo = topojson.feature(world, world.objects.countries).features;
+
+        const width = 960;
+        const height = 480;
+
+        mapSvg = d3.select('#world-map-svg');
+        mapSvg.selectAll('*').remove();
+
+        const projection = d3.geoNaturalEarth1()
+          .scale(175)
+          .translate([width / 2, height / 2 + 18]);
+
+        const path = d3.geoPath().projection(projection);
+
+        mapG = mapSvg.append('g');
+
+        // 줌 설정
+        mapZoom = d3.zoom()
+          .scaleExtent([1, 8])
+          .translateExtent([[0, 0], [width, height]])
+          .on('zoom', (event) => {
+            mapG.attr('transform', event.transform);
+          });
+
+        mapSvg.call(mapZoom);
+
+        // 국가 패스 렌더링 (남극 제외: id "010")
+        const filteredGeo = countriesGeo.filter(f => String(f.id).padStart(3, '0') !== '010');
+
+        mapPaths = mapG.selectAll('path')
+          .data(filteredGeo)
+          .join('path')
+          .attr('d', path)
+          .attr('class', 'country-path')
+          .attr('fill', d => {
+            const country = resolveCountryFromFeature(d);
+            return getColorForDensity(country ? country.density : null);
+          })
+          .attr('stroke', () => document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff')
+          .attr('stroke-width', 0.5)
+          .on('mouseenter', function(event, d) {
+            const country = resolveCountryFromFeature(d);
+            showMapTooltip(event, country, d.properties?.name);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            const country = resolveCountryFromFeature(d);
+            if (country) {
+              selectMapCountry(country.iso3);
+            }
+          });
+
+        loadingEl.classList.add('hidden');
+      } catch (err) {
+        console.error('World map load error:', err);
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorEl.classList.add('flex');
+      }
+    }
+
+    function updateMapColors() {
+      if (!mapPaths) return;
+      const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
+      mapPaths
+        .attr('fill', d => {
+          const country = resolveCountryFromFeature(d);
+          return getColorForDensity(country ? country.density : null);
+        })
+        .attr('stroke', strokeColor);
+    }
+
+    // 툴팁 제어
+    const tooltipEl = document.getElementById('map-tooltip');
+
+    function showMapTooltip(event, country, fallbackName) {
+      if (country) {
+        tooltipEl.innerHTML = `
+          <div class="flex items-center justify-between gap-3 mb-1.5">
+            <div class="font-bold text-sm flex items-center gap-1.5">
+              <span>${country.flag}</span>
+              <span>${country.ko}</span>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 text-[10px] font-bold">#${country.globalRank}</span>
+          </div>
+          <div class="text-[11px] text-slate-300 space-y-0.5">
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">인구밀도</span>
+              <span class="font-bold text-white">${formatDensity(country.density)} ${getUnitLabel()}</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">총인구</span>
+              <span>${formatPopCompact(country.pop)}명</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">면적</span>
+              <span>${formatArea(country.area)} ${getAreaUnitLabel()}</span>
+            </div>
+          </div>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[10px] text-indigo-300 text-center">클릭하여 상세 분석 및 비교</div>
+        `;
+      } else {
+        tooltipEl.innerHTML = `
+          <div class="font-semibold text-slate-200">${fallbackName || '데이터 없음'}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">주요 순위 데이터셋 미포함 지역</div>
+        `;
+      }
+      tooltipEl.classList.remove('hidden');
+      moveMapTooltip(event);
+    }
+
+    function moveMapTooltip(event) {
+      const pad = 14;
+      const rect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX + pad;
+      let top = event.clientY + pad;
+
+      if (left + rect.width > window.innerWidth - 10) {
+        left = event.clientX - rect.width - pad;
+      }
+      if (top + rect.height > window.innerHeight - 10) {
+        top = event.clientY - rect.height - pad;
+      }
+      tooltipEl.style.left = `${left}px`;
+      tooltipEl.style.top = `${top}px`;
+    }
+
+    function hideMapTooltip() {
+      tooltipEl.classList.add('hidden');
+    }
+
+    // 태블릿 터치 최적화: 지도 국가 선택 & 미리보기 바 업데이트
+    function selectMapCountry(iso3) {
+      const country = COUNTRY_BY_ISO3.get(iso3);
+      if (!country) return;
+      state.previewIso3 = iso3;
+
+      if (mapPaths) {
+        mapPaths.classed('selected-country', d => {
+          const c = resolveCountryFromFeature(d);
+          return c && c.iso3 === iso3;
+        });
+      }
+
+      updateMapPreviewBar();
+    }
+
+    function updateMapPreviewBar() {
+      const bar = document.getElementById('map-preview-bar');
+      if (!state.previewIso3) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const c = COUNTRY_BY_ISO3.get(state.previewIso3);
+      if (!c) return;
+
+      document.getElementById('preview-flag').textContent = c.flag;
+      document.getElementById('preview-name').textContent = `${c.ko} (${c.en})`;
+      document.getElementById('preview-rank').textContent = `전체 ${c.globalRank}위`;
+      document.getElementById('preview-continent').textContent = c.continent;
+      document.getElementById('preview-density').textContent = `${formatDensity(c.density)} ${getUnitLabel()}`;
+      document.getElementById('preview-pop').textContent = `${formatPopCompact(c.pop)} 명`;
+      document.getElementById('preview-area').textContent = `${formatArea(c.area)} ${getAreaUnitLabel()}`;
+
+      bar.classList.remove('hidden');
+    }
+
+    function clearMapPreview() {
+      state.previewIso3 = null;
+      document.getElementById('map-preview-bar').classList.add('hidden');
+      if (mapPaths) mapPaths.classed('selected-country', false);
+    }
+
+    /*************************************************************************
+     * 6. 국가 상세 정보 및 비교 모달
+     *************************************************************************/
+    const modalEl = document.getElementById('country-modal');
+    const compareSelectEl = document.getElementById('compare-select');
+
+    function populateCompareSelect() {
+      const sortedByName = [...COUNTRIES].sort((a, b) => a.ko.localeCompare(b.ko, 'ko'));
+      compareSelectEl.innerHTML = sortedByName.map(c =>
+        `<option value="${c.iso3}">${c.flag} ${c.ko} (${c.en})</option>`
+      ).join('');
+    }
+
+    function openCountryModal(iso3) {
+      const country = COUNTRY_BY_ISO3.get(iso3);
+      if (!country) return;
+      state.selectedIso3 = iso3;
+
+      // 기본 비교 대상 설정 (선택 국가가 대한민국이면 일본으로 기본 비교)
+      state.compareIso3 = (iso3 === 'KOR') ? 'JPN' : 'KOR';
+      compareSelectEl.value = state.compareIso3;
+
+      updateModalContent();
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeCountryModal() {
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function updateModalContent() {
+      const c = COUNTRY_BY_ISO3.get(state.selectedIso3);
+      if (!c) return;
+
+      document.getElementById('modal-flag').textContent = c.flag;
+      document.getElementById('modal-country-name').textContent = c.ko;
+      document.getElementById('modal-rank-badge').textContent = `전체 ${c.globalRank}위`;
+      document.getElementById('modal-country-sub').textContent = `${c.en} · ${c.iso3} · ${c.continent}`;
+
+      document.getElementById('modal-density').textContent = formatDensity(c.density);
+      document.getElementById('modal-density-unit').textContent = getUnitLabel();
+      document.getElementById('modal-pop').textContent = formatPop(c.pop);
+      document.getElementById('modal-area').textContent = formatArea(c.area);
+      document.getElementById('modal-area-unit').textContent = getAreaUnitLabel();
+
+      // 세계 평균 대비
+      const ratio = c.density / WORLD_AVG_DENSITY_KM;
+      document.getElementById('modal-vs-world').textContent = `${ratio.toFixed(2)}배`;
+      const barPct = Math.min(100, Math.max(5, (Math.log10(ratio * 10 + 1) / Math.log10(3120)) * 100));
+      document.getElementById('modal-vs-world-bar').style.width = `${barPct}%`;
+
+      // 체감 지표 계산
+      const sqmPerPerson = (c.area * 1000000) / c.pop;
+      const sqmFormatted = sqmPerPerson >= 1000
+        ? Math.round(sqmPerPerson).toLocaleString('ko-KR') + ' m²'
+        : sqmPerPerson.toFixed(1) + ' m²';
+      document.getElementById('modal-area-per-person').textContent = sqmFormatted;
+
+      const peoplePerPitch = (c.density / 1000000) * FOOTBALL_PITCH_SQM;
+      const pitchFormatted = peoplePerPitch >= 10
+        ? Math.round(peoplePerPitch).toLocaleString('ko-KR') + ' 명'
+        : peoplePerPitch >= 0.1
+          ? peoplePerPitch.toFixed(2) + ' 명'
+          : peoplePerPitch.toFixed(3) + ' 명';
+      document.getElementById('modal-football-pitch').textContent = pitchFormatted;
+
+      renderComparisonBars();
+    }
+
+    function renderComparisonBars() {
+      const a = COUNTRY_BY_ISO3.get(state.selectedIso3);
+      const b = COUNTRY_BY_ISO3.get(state.compareIso3);
+      if (!a || !b) return;
+
+      const metrics = [
+        {
+          label: `인구밀도 (${getUnitLabel()})`,
+          valA: getDensityValue(a.density),
+          valB: getDensityValue(b.density),
+          strA: formatDensity(a.density),
+          strB: formatDensity(b.density),
+          colorA: 'bg-indigo-600 dark:bg-indigo-500',
+          colorB: 'bg-slate-400 dark:bg-slate-600'
+        },
+        {
+          label: '총인구 (명)',
+          valA: a.pop,
+          valB: b.pop,
+          strA: formatPopCompact(a.pop),
+          strB: formatPopCompact(b.pop),
+          colorA: 'bg-teal-600 dark:bg-teal-500',
+          colorB: 'bg-slate-400 dark:bg-slate-600'
+        },
+        {
+          label: `국토 면적 (${getAreaUnitLabel()})`,
+          valA: getAreaValue(a.area),
+          valB: getAreaValue(b.area),
+          strA: formatArea(a.area),
+          strB: formatArea(b.area),
+          colorA: 'bg-orange-500 dark:bg-orange-400',
+          colorB: 'bg-slate-400 dark:bg-slate-600'
+        }
+      ];
+
+      const container = document.getElementById('compare-bars');
+      container.innerHTML = metrics.map(m => {
+        const maxVal = Math.max(m.valA, m.valB, 0.0001);
+        const pctA = Math.max(3, (m.valA / maxVal) * 100);
+        const pctB = Math.max(3, (m.valB / maxVal) * 100);
+        return `
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-slate-600 dark:text-slate-300">${m.label}</div>
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2 text-xs">
+                <span class="w-24 truncate font-semibold text-slate-800 dark:text-slate-100">${a.flag} ${a.ko}</span>
+                <div class="flex-1 h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div class="h-full ${m.colorA} rounded-full transition-all duration-500" style="width: ${pctA}%"></div>
+                </div>
+                <span class="w-20 text-right font-bold text-slate-900 dark:text-white">${m.strA}</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="w-24 truncate font-medium text-slate-500 dark:text-slate-400">${b.flag} ${b.ko}</span>
+                <div class="flex-1 h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div class="h-full ${m.colorB} rounded-full transition-all duration-500" style="width: ${pctB}%"></div>
+                </div>
+                <span class="w-20 text-right font-medium text-slate-600 dark:text-slate-400">${m.strB}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 7. 이벤트 리스너 및 상태 업데이트 핸들러
+     *************************************************************************/
+    function setUnit(unit) {
+      state.unit = unit;
+      const btnKm = document.getElementById('btn-unit-km');
+      const btnMi = document.getElementById('btn-unit-mi');
+      const activeCls = ['bg-white', 'dark:bg-slate-700', 'text-indigo-600', 'dark:text-indigo-300', 'shadow-sm'];
+      const inactiveCls = ['text-slate-600', 'dark:text-slate-400'];
+
+      if (unit === 'km') {
+        btnKm.classList.add(...activeCls);
+        btnKm.classList.remove(...inactiveCls);
+        btnMi.classList.remove(...activeCls);
+        btnMi.classList.add(...inactiveCls);
+      } else {
+        btnMi.classList.add(...activeCls);
+        btnMi.classList.remove(...inactiveCls);
+        btnKm.classList.remove(...activeCls);
+        btnKm.classList.add(...inactiveCls);
+      }
+
+      updateKPIs();
+      renderLegend();
+      renderTop10Chips();
+      renderTable();
+      updateMapPreviewBar();
+      if (state.selectedIso3) updateModalContent();
+    }
+
+    function setContinent(cont) {
+      state.continent = cont;
+      renderContinentTabs();
+      renderTable();
+    }
+
+    function resetFilters() {
+      state.continent = '전체';
+      state.search = '';
+      state.excludeMicro = false;
+      state.sortBy = 'density-desc';
+      document.getElementById('search-input').value = '';
+      document.getElementById('btn-clear-search').classList.add('hidden');
+      document.getElementById('toggle-exclude-micro').checked = false;
+      document.getElementById('sort-select').value = 'density-desc';
+      renderContinentTabs();
+      renderTable();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      renderLegend();
+      updateMapColors();
+      renderTable();
+    }
+
+    // 초기화
+    function initApp() {
+      // 저장된 테마 또는 시스템 다크모드 반영
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+
+      // 이벤트 바인딩
+      document.getElementById('btn-unit-km').addEventListener('click', () => setUnit('km'));
+      document.getElementById('btn-unit-mi').addEventListener('click', () => setUnit('mi'));
+      document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+
+      // 검색 입력
+      const searchInput = document.getElementById('search-input');
+      const clearBtn = document.getElementById('btn-clear-search');
+      searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        clearBtn.classList.toggle('hidden', !state.search);
+        renderTable();
+      });
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.search = '';
+        clearBtn.classList.add('hidden');
+        renderTable();
+      });
+
+      // 초소형 도시국가 제외 & 정렬
+      document.getElementById('toggle-exclude-micro').addEventListener('change', (e) => {
+        state.excludeMicro = e.target.checked;
+        renderTable();
+      });
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        renderTable();
+      });
+
+      // 지도 줌 버튼
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        if (mapSvg && mapZoom) mapSvg.transition().duration(300).call(mapZoom.scaleBy, 1.5);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        if (mapSvg && mapZoom) mapSvg.transition().duration(300).call(mapZoom.scaleBy, 0.67);
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        if (mapSvg && mapZoom) mapSvg.transition().duration(350).call(mapZoom.transform, d3.zoomIdentity);
+      });
+
+      // 모달 닫기 & 비교 국가 변경
+      document.getElementById('btn-close-modal').addEventListener('click', closeCountryModal);
+      document.getElementById('btn-preview-detail').addEventListener('click', () => {
+        if (state.previewIso3) openCountryModal(state.previewIso3);
+      });
+      document.getElementById('btn-preview-close').addEventListener('click', clearMapPreview);
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) closeCountryModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modalEl.classList.contains('hidden')) closeCountryModal();
+      });
+      compareSelectEl.addEventListener('change', (e) => {
+        state.compareIso3 = e.target.value;
+        renderComparisonBars();
+      });
+
+      // 동적 국가 수 표시
+      const totalCountEl = document.getElementById('header-total-count');
+      if (totalCountEl) totalCountEl.textContent = COUNTRIES.length;
+
+      // 초기 렌더링
+      populateCompareSelect();
+      updateKPIs();
+      renderLegend();
+      renderTop10Chips();
+      renderContinentTabs();
+      renderTable();
+      initWorldMap();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
