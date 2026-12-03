@@ -54,7 +54,7 @@
     button, select, input, label {
       touch-action: manipulation;
     }
-    #world-map-svg {
+    #world-map-svg, #pop-map-svg {
       touch-action: none;
     }
     .country-path {
@@ -98,6 +98,23 @@
     .dark .micro-marker.selected-country .marker-dot {
       stroke: #fbbf24 !important;
       filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.8));
+    }
+    .heatmap-layer {
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    .dark .heatmap-layer {
+      mix-blend-mode: screen;
+    }
+    .cluster-marker {
+      cursor: pointer;
+    }
+    .cluster-marker .cluster-dot {
+      transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease;
+    }
+    .cluster-marker.selected-cluster .cluster-dot {
+      stroke: #ffffff !important;
+      filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.95));
     }
     /* 모달 애니메이션 */
     @keyframes modalFadeIn {
@@ -421,6 +438,122 @@
         <button onclick="resetFilters()" class="mt-3 px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors">
           필터 초기화
         </button>
+      </div>
+    </section>
+
+    <!-- 4. 전세계 국가별·지역별 인구분포 지도 섹션 -->
+    <!-- 4. 전세계 지역별 인구 밀집 분포 지도 섹션 -->
+    <section aria-label="전세계 인구 밀집 분포 지도" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <!-- 헤더 & 표시 모드 / 줌 컨트롤 -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+            전세계 인구 밀집 분포 지도
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
+              실제 인구 집중 지역
+            </span>
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            중국 동부·갠지스강 유역·나일강 계곡·호주 남동부 등 국가 내부에서 인구가 실제로 몰려 있는 지역을 열지도(Heatmap)로 보여줍니다
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 지도 표시 모드 전환 -->
+          <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" role="group" aria-label="인구 밀집 지도 표시 모드">
+            <button id="btn-pop-mode-heat" type="button" class="min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all active:scale-95 bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-sm">
+              밀집 히트맵
+            </button>
+            <button id="btn-pop-mode-cities" type="button" class="min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all active:scale-95 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+              + 주요 메가시티
+            </button>
+          </div>
+
+          <!-- 줌 컨트롤 버튼 -->
+          <div class="flex items-center gap-1.5">
+            <button id="btn-pop-zoom-in" type="button" title="확대" aria-label="인구분포 지도 확대" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+            </button>
+            <button id="btn-pop-zoom-out" type="button" title="축소" aria-label="인구분포 지도 축소" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
+            </button>
+            <button id="btn-pop-zoom-reset" type="button" title="초기화" class="min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-all">
+              초기화
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 대륙별 세계 인구 비중 막대 & 지역 하이라이트 필터 -->
+      <div class="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-slate-700 dark:text-slate-300">대륙별 세계 인구 비중 <span class="font-normal text-slate-400">(지역 탭 시 해당 대륙 밀집 지역만 강조)</span></span>
+          <span id="pop-world-total-label" class="font-semibold text-slate-500 dark:text-slate-400">총 약 82.6억 명</span>
+        </div>
+        <!-- 누적 비율 바 -->
+        <div id="region-share-bar" class="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800 shadow-inner">
+          <!-- JS로 동적 생성 -->
+        </div>
+        <!-- 대륙별 필터 칩 -->
+        <div id="region-filter-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- JS로 동적 생성 -->
+        </div>
+      </div>
+
+      <!-- 인구분포 지도 캔버스 영역 -->
+      <div id="pop-map-container" class="relative w-full bg-sky-50/60 dark:bg-slate-950 overflow-hidden min-h-[340px] md:min-h-[420px] lg:min-h-[460px]">
+        <!-- 로딩 스피너 -->
+        <div id="pop-map-loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 bg-slate-50/80 dark:bg-slate-950/80">
+          <div class="w-8 h-8 border-4 border-rose-500 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-sm font-medium text-slate-600 dark:text-slate-400">인구 밀집 분포 지도를 불러오는 중...</p>
+        </div>
+
+        <!-- 에러 표시 영역 -->
+        <div id="pop-map-error" class="hidden absolute inset-0 flex-col items-center justify-center gap-3 z-10 p-6 text-center">
+          <p class="text-sm font-semibold text-rose-600 dark:text-rose-400">지도를 불러오지 못했습니다. 네트워크 연결을 확인해주세요.</p>
+          <button onclick="initPopulationMap()" class="px-4 py-2 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700">다시 시도</button>
+        </div>
+
+        <!-- D3 SVG -->
+        <svg id="pop-map-svg" class="w-full h-auto block select-none" viewBox="0 0 960 480" preserveAspectRatio="xMidYMid meet"></svg>
+
+        <!-- 컬러 스케일 범례 (좌측 하단) -->
+        <div class="absolute bottom-3 left-3 bg-white/92 dark:bg-slate-900/92 backdrop-blur-sm px-3.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm pointer-events-none max-w-[92%]">
+          <div id="pop-legend-title" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            인구 집중도 (열지도)
+          </div>
+          <div id="pop-map-legend" class="space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+            <!-- JS로 동적 생성 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 태블릿 터치 최적화: 선택된 밀집 지역 / 국가 미리보기 바 -->
+      <div id="pop-preview-bar" class="hidden px-4 sm:px-5 py-3.5 bg-rose-50/90 dark:bg-rose-950/50 border-t border-rose-200/80 dark:border-rose-800/80">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span id="pop-preview-flag" class="text-3xl leading-none shrink-0">🇮🇳</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="pop-preview-name" class="text-base font-extrabold text-slate-900 dark:text-white truncate">델리·갠지스강 상류</span>
+                <span id="pop-preview-rank" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-600 text-white">초밀집 거점</span>
+                <span id="pop-preview-continent" class="text-xs font-medium text-slate-500 dark:text-slate-400">아시아 · 인도</span>
+              </div>
+              <div id="pop-preview-metrics" class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                <span>권역 인구 <strong id="pop-preview-pop" class="text-rose-700 dark:text-rose-300">약 3,400만 명</strong></span>
+                <span id="pop-preview-desc" class="text-slate-500 dark:text-slate-400">세계 최대 인구 밀집 하천 평원</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-pop-preview-detail" type="button" class="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition-all">
+              소속 국가 상세 보기
+            </button>
+            <button id="btn-pop-preview-close" type="button" aria-label="미리보기 닫기" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 active:scale-95 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -763,6 +896,21 @@
       globalRank: idx + 1
     }));
 
+    // 총인구 순위, 세계 비중 및 대륙별 인구 통계 계산
+    const TOTAL_WORLD_POP = COUNTRIES.reduce((sum, c) => sum + c.pop, 0);
+    const POP_RANK_MAP = new Map(
+      [...COUNTRIES].sort((a, b) => b.pop - a.pop).map((c, idx) => [c.iso3, idx + 1])
+    );
+    const CONTINENT_POP_TOTAL = {};
+    COUNTRIES.forEach(c => {
+      c.popRank = POP_RANK_MAP.get(c.iso3);
+      c.popShare = (c.pop / TOTAL_WORLD_POP) * 100;
+      CONTINENT_POP_TOTAL[c.continent] = (CONTINENT_POP_TOTAL[c.continent] || 0) + c.pop;
+    });
+    COUNTRIES.forEach(c => {
+      c.regionPopShare = (c.pop / CONTINENT_POP_TOTAL[c.continent]) * 100;
+    });
+
     // 빠른 조회용 Map (ISO3, TopoJSON Numeric ID, 영문명 Fallback)
     const COUNTRY_BY_ISO3 = new Map(COUNTRIES.map(c => [c.iso3, c]));
     const COUNTRY_BY_ID = new Map(COUNTRIES.map(c => [c.id, c]));
@@ -851,7 +999,10 @@
       sortBy: 'density-desc',
       selectedIso3: null,
       compareIso3: 'KOR',
-      previewIso3: null
+      previewIso3: null,
+      popMapMode: 'heat',     // 'heat' (밀집 히트맵) | 'cities' (히트맵 + 주요 메가시티)
+      popMapContinent: '전체',
+      popPreviewIso3: null
     };
 
     const CONTINENTS = ['전체', '아시아', '유럽', '아프리카', '북아메리카', '남아메리카', '오세아니아'];
@@ -863,6 +1014,133 @@
       { max: 300,      color: '#fb923c', darkColor: '#c2410c', labelKm: '150~300', labelMi: '390~780' },
       { max: 600,      color: '#f97316', darkColor: '#ea580c', labelKm: '300~600', labelMi: '780~1,550' },
       { max: Infinity, color: '#dc2626', darkColor: '#ef4444', labelKm: '600+',    labelMi: '1,550+' }
+    ];
+
+    const CONTINENT_META = {
+      '아시아':     { light: '#fed7aa', base: '#ea580c', darkLow: '#431407', darkHigh: '#fb923c' },
+      '아프리카':   { light: '#fef08a', base: '#ca8a04', darkLow: '#422006', darkHigh: '#facc15' },
+      '유럽':       { light: '#bfdbfe', base: '#2563eb', darkLow: '#172554', darkHigh: '#60a5fa' },
+      '북아메리카': { light: '#a7f3d0', base: '#059669', darkLow: '#022c22', darkHigh: '#34d399' },
+      '남아메리카': { light: '#fbcfe8', base: '#db2777', darkLow: '#500724', darkHigh: '#f472b6' },
+      '오세아니아': { light: '#ddd6fe', base: '#7c3aed', darkLow: '#2e1065', darkHigh: '#a78bfa' }
+    };
+
+    /*************************************************************************
+     * 2-B. 전세계 실제 인구 밀집 권역 및 주요 메가시티 데이터 (열지도 시각화용)
+     *      - lon, lat: 실제 지리 좌표 (경도, 위도)
+     *      - tier: 'high' (초밀집) | 'mid' (밀집) | 'low' (중밀집)
+     *      - spread: 열지도 확산 반경(px), opacity: 농도 가중치
+     *      - isCity: 주요 메가시티 포인트 표시 여부
+     *************************************************************************/
+    const POP_CLUSTERS = [
+      // === 동아시아 (중국 동부 화북·장강·주강·쓰촨, 한반도, 일본 태평양 벨트, 대만 서부) ===
+      { name: '도쿄 수도권', iso3: 'JPN', continent: '아시아', lon: 139.69, lat: 35.69, tier: 'high', spread: 14, opacity: 0.95, isCity: true, popText: '약 3,700만 명', desc: '세계 최대 단일 도시권 (간토 평야)' },
+      { name: '오사카·교토·고베', iso3: 'JPN', continent: '아시아', lon: 135.50, lat: 34.69, tier: 'high', spread: 11, opacity: 0.85, isCity: true, popText: '약 1,900만 명', desc: '일본 간사이 대도시권' },
+      { name: '나고야·규슈 북부', iso3: 'JPN', continent: '아시아', lon: 136.90, lat: 35.18, tier: 'mid', spread: 11, opacity: 0.72, isCity: false, popText: '약 950만 명', desc: '일본 태평양 연안 공업 벨트' },
+      { name: '후쿠오카·기타큐슈', iso3: 'JPN', continent: '아시아', lon: 130.40, lat: 33.59, tier: 'mid', spread: 9, opacity: 0.65, isCity: false, popText: '약 550만 명', desc: '일본 규슈 북부 밀집 지역' },
+      { name: '서울·인천 수도권', iso3: 'KOR', continent: '아시아', lon: 126.98, lat: 37.56, tier: 'high', spread: 12, opacity: 0.92, isCity: true, popText: '약 2,600만 명', desc: '대한민국 전체 인구의 절반 이상 집중' },
+      { name: '부산·대구 영남권', iso3: 'KOR', continent: '아시아', lon: 129.07, lat: 35.18, tier: 'mid', spread: 10, opacity: 0.75, isCity: false, popText: '약 1,250만 명', desc: '한반도 동남권 해안·분지 밀집지' },
+      { name: '평양·서해안 평야', iso3: 'PRK', continent: '아시아', lon: 125.76, lat: 39.03, tier: 'mid', spread: 10, opacity: 0.60, isCity: false, popText: '약 800만 명', desc: '대동강 하류 평야 지대' },
+      { name: '상하이·양쯔강 삼각주', iso3: 'CHN', continent: '아시아', lon: 121.47, lat: 31.23, tier: 'high', spread: 20, opacity: 0.98, isCity: true, popText: '약 9,500만 명', desc: '상하이·난징·항저우·쑤저우 초대형 메갈로폴리스' },
+      { name: '베이징·톈진·허베이', iso3: 'CHN', continent: '아시아', lon: 116.40, lat: 39.90, tier: 'high', spread: 20, opacity: 0.95, isCity: true, popText: '약 1억 1,000만 명', desc: '중국 수도권(징진지) 및 화북평원 북부' },
+      { name: '광저우·선전·주강 삼각주', iso3: 'CHN', continent: '아시아', lon: 113.26, lat: 23.13, tier: 'high', spread: 18, opacity: 0.96, isCity: true, popText: '약 8,600만 명', desc: '광저우·선전·홍콩·마카오 대만구' },
+      { name: '산둥·허난 화북평원', iso3: 'CHN', continent: '아시아', lon: 115.50, lat: 35.20, tier: 'high', spread: 24, opacity: 0.92, isCity: false, popText: '약 2억 명', desc: '중국 황허 하류 대평원 인구 밀집 벨트' },
+      { name: '충칭·청두 쓰촨 분지', iso3: 'CHN', continent: '아시아', lon: 105.50, lat: 30.20, tier: 'high', spread: 19, opacity: 0.90, isCity: true, popText: '약 1억 명', desc: '중국 내륙 최대 인구 밀집 분지' },
+      { name: '우한·장강 중류', iso3: 'CHN', continent: '아시아', lon: 114.30, lat: 30.59, tier: 'high', spread: 18, opacity: 0.85, isCity: true, popText: '약 6,000만 명', desc: '후베이·후난 장강 중류 평원' },
+      { name: '시안·관중 평원', iso3: 'CHN', continent: '아시아', lon: 108.94, lat: 34.26, tier: 'mid', spread: 14, opacity: 0.72, isCity: false, popText: '약 2,500만 명', desc: '중국 서북부 웨이허강 유역' },
+      { name: '선양·하얼빈 동북평원', iso3: 'CHN', continent: '아시아', lon: 123.43, lat: 41.80, tier: 'mid', spread: 17, opacity: 0.65, isCity: false, popText: '약 5,500만 명', desc: '만주 평원 중남부 공업·농업 지대' },
+      { name: '푸젠·저장 동남 연안', iso3: 'CHN', continent: '아시아', lon: 119.30, lat: 26.07, tier: 'mid', spread: 14, opacity: 0.78, isCity: false, popText: '약 4,500만 명', desc: '중국 남동부 해안 도시군' },
+      { name: '타이베이·대만 서부', iso3: 'TWN', continent: '아시아', lon: 121.00, lat: 24.40, tier: 'high', spread: 10, opacity: 0.88, isCity: true, popText: '약 2,300만 명', desc: '대만 서부 평야 집중 분포' },
+
+      // === 남아시아 (갠지스강 대평원, 방글라데시, 인더스강 유역, 인도 남부·서부) ===
+      { name: '델리·갠지스강 상류', iso3: 'IND', continent: '아시아', lon: 77.21, lat: 28.61, tier: 'high', spread: 22, opacity: 0.98, isCity: true, popText: '약 3,500만 명+', desc: '세계 최대 인구 밀집 벨트(인도 북부 평원) 서단' },
+      { name: '우타르프라데시·비하르', iso3: 'IND', continent: '아시아', lon: 82.97, lat: 25.80, tier: 'high', spread: 24, opacity: 0.98, isCity: false, popText: '약 3억 7,000만 명', desc: '갠지스강 중류 초고밀도 비옥 평야' },
+      { name: '콜카타·서벵골', iso3: 'IND', continent: '아시아', lon: 88.36, lat: 22.57, tier: 'high', spread: 18, opacity: 0.95, isCity: true, popText: '약 1,600만 명+', desc: '갠지스 삼각주 서부 대도시권' },
+      { name: '다카·방글라데시 삼각주', iso3: 'BGD', continent: '아시아', lon: 90.41, lat: 23.81, tier: 'high', spread: 18, opacity: 0.98, isCity: true, popText: '약 1억 7,700만 명', desc: '국토 전역이 초고밀도 갠지스·브라마푸트라 삼각주' },
+      { name: '뭄바이·푸네 서부 해안', iso3: 'IND', continent: '아시아', lon: 72.88, lat: 19.08, tier: 'high', spread: 18, opacity: 0.95, isCity: true, popText: '약 3,000만 명', desc: '인도 경제 중심지 마하라슈트라 연안' },
+      { name: '구자라트·아메다바드', iso3: 'IND', continent: '아시아', lon: 72.57, lat: 23.02, tier: 'mid', spread: 15, opacity: 0.78, isCity: false, popText: '약 7,000만 명', desc: '인도 서부 산업·해안 평야' },
+      { name: '벵갈루루·첸나이 남인도', iso3: 'IND', continent: '아시아', lon: 78.80, lat: 13.00, tier: 'high', spread: 20, opacity: 0.90, isCity: true, popText: '약 2,600만 명+', desc: '타밀나두·카르나타카 남인도 첨단·상업권' },
+      { name: '케랄라 남서부 해안', iso3: 'IND', continent: '아시아', lon: 76.27, lat: 10.10, tier: 'high', spread: 14, opacity: 0.86, isCity: false, popText: '약 3,600만 명', desc: '인도 남서부 말라바르 해안 고밀도 띠' },
+      { name: '하이데라바드·데칸고원', iso3: 'IND', continent: '아시아', lon: 78.48, lat: 17.38, tier: 'mid', spread: 17, opacity: 0.80, isCity: true, popText: '약 1,200만 명', desc: '인도 중남부 내륙 대도시권' },
+      { name: '라호르·펀자브 인더스 상류', iso3: 'PAK', continent: '아시아', lon: 74.35, lat: 31.52, tier: 'high', spread: 19, opacity: 0.94, isCity: true, popText: '약 1억 2,000만 명', desc: '파키스탄 인구의 절반이 몰린 펀자브 평원' },
+      { name: '카라치·인더스 하류', iso3: 'PAK', continent: '아시아', lon: 67.01, lat: 24.86, tier: 'high', spread: 14, opacity: 0.88, isCity: true, popText: '약 2,000만 명', desc: '파키스탄 남부 아라비아해 최대 항구도시' },
+      { name: '콜롬보·스리랑카 남서부', iso3: 'LKA', continent: '아시아', lon: 79.86, lat: 6.93, tier: 'mid', spread: 10, opacity: 0.78, isCity: false, popText: '약 2,300만 명', desc: '스리랑카 서남부 습윤 지대 집중' },
+      { name: '카트만두·네팔 남부 평야', iso3: 'NPL', continent: '아시아', lon: 85.32, lat: 27.71, tier: 'mid', spread: 12, opacity: 0.75, isCity: false, popText: '약 3,000만 명', desc: '히말라야 남록 테라이 평야' },
+
+      // === 동남아시아 (자바섬 집중, 메콩·홍강 삼각주, 루손섬, 방콕, 싱가포르) ===
+      { name: '자카르타·자바섬 서부', iso3: 'IDN', continent: '아시아', lon: 106.85, lat: -6.21, tier: 'high', spread: 15, opacity: 0.96, isCity: true, popText: '약 3,400만 명', desc: '인도네시아 인구의 절반 이상이 자바섬에 집중' },
+      { name: '수라바야·자바섬 동부', iso3: 'IDN', continent: '아시아', lon: 112.75, lat: -7.25, tier: 'high', spread: 14, opacity: 0.90, isCity: false, popText: '약 7,500만 명', desc: '자바섬 중동부·발리 초밀집 화산 평야' },
+      { name: '메단·수마트라 북동부', iso3: 'IDN', continent: '아시아', lon: 98.67, lat: 3.59, tier: 'mid', spread: 12, opacity: 0.65, isCity: false, popText: '약 2,000만 명', desc: '말라카 해협 연안 평야' },
+      { name: '마닐라·루손섬 중부', iso3: 'PHL', continent: '아시아', lon: 120.98, lat: 14.60, tier: 'high', spread: 14, opacity: 0.92, isCity: true, popText: '약 2,800만 명', desc: '필리핀 메트로 마닐라 및 루손 평야' },
+      { name: '세부·비사야 제도', iso3: 'PHL', continent: '아시아', lon: 123.89, lat: 10.31, tier: 'mid', spread: 11, opacity: 0.72, isCity: false, popText: '약 2,100만 명', desc: '필리핀 중부 도서 밀집지' },
+      { name: '호찌민·메콩강 삼각주', iso3: 'VNM', continent: '아시아', lon: 106.63, lat: 10.82, tier: 'high', spread: 14, opacity: 0.88, isCity: true, popText: '약 2,500만 명', desc: '베트남 남부 비옥한 삼각주 평야' },
+      { name: '하노이·홍강 삼각주', iso3: 'VNM', continent: '아시아', lon: 105.83, lat: 21.03, tier: 'high', spread: 13, opacity: 0.85, isCity: true, popText: '약 2,300만 명', desc: '베트남 북부 홍강 하류 밀집지' },
+      { name: '방콕·짜오프라야 삼각주', iso3: 'THA', continent: '아시아', lon: 100.50, lat: 13.76, tier: 'high', spread: 15, opacity: 0.86, isCity: true, popText: '약 1,800만 명', desc: '태국 중부 하천 평야 및 방콕 수도권' },
+      { name: '싱가포르·쿠알라룸푸르', iso3: 'SGP', continent: '아시아', lon: 102.60, lat: 2.30, tier: 'high', spread: 12, opacity: 0.85, isCity: true, popText: '약 1,500만 명', desc: '말레이 반도 서안 및 싱가포르 초고밀도 벨트' },
+      { name: '양곤·이라와디 삼각주', iso3: 'MMR', continent: '아시아', lon: 96.17, lat: 16.87, tier: 'mid', spread: 13, opacity: 0.72, isCity: false, popText: '약 1,500만 명', desc: '미얀마 남부 하천 삼각주' },
+
+      // === 서아시아 · 중앙아시아 (튀르키예 서부, 이란 북부, 레반트, 페르가나 분지) ===
+      { name: '이스탄불·마르마라 해안', iso3: 'TUR', continent: '아시아', lon: 28.98, lat: 41.01, tier: 'high', spread: 13, opacity: 0.88, isCity: true, popText: '약 1,650만 명', desc: '유럽과 아시아를 잇는 튀르키예 최대 밀집지' },
+      { name: '테헤란·이란 북서부', iso3: 'IRN', continent: '아시아', lon: 51.39, lat: 35.69, tier: 'high', spread: 15, opacity: 0.82, isCity: true, popText: '약 1,600만 명', desc: '엘부르즈 산맥 남록 및 카스피해 연안 집중' },
+      { name: '바그다드·티그리스-유프라테스', iso3: 'IRQ', continent: '아시아', lon: 44.36, lat: 33.31, tier: 'mid', spread: 14, opacity: 0.78, isCity: true, popText: '약 1,200만 명+', desc: '메소포타미아 두 강 유역 집중 분포' },
+      { name: '텔아비브·베이루트 레반트', iso3: 'ISR', continent: '아시아', lon: 35.20, lat: 32.50, tier: 'high', spread: 10, opacity: 0.84, isCity: false, popText: '약 2,000만 명', desc: '지중해 동부 연안(이스라엘·팔레스타인·레바논)' },
+      { name: '리야드·페르시아만 연안', iso3: 'SAU', continent: '아시아', lon: 48.50, lat: 25.30, tier: 'mid', spread: 12, opacity: 0.65, isCity: true, popText: '약 1,500만 명', desc: '아라비아 반도 주요 도시(리야드·두바이·바레인)' },
+      { name: '사나·예멘 서부 고원', iso3: 'YEM', continent: '아시아', lon: 44.20, lat: 15.36, tier: 'mid', spread: 11, opacity: 0.68, isCity: false, popText: '약 2,500만 명', desc: '아라비아 반도 남서부 강수 지대 집중' },
+      { name: '타슈켄트·페르가나 분지', iso3: 'UZB', continent: '아시아', lon: 70.50, lat: 41.00, tier: 'mid', spread: 13, opacity: 0.74, isCity: false, popText: '약 2,200만 명', desc: '중앙아시아 최대 비옥 오아시스 분지' },
+
+      // === 유럽 (블루 바나나: 런던~베네룩스~루르~밀라노, 파리, 마드리드, 모스크바) ===
+      { name: '런던·잉글랜드 중남부', iso3: 'GBR', continent: '유럽', lon: -0.13, lat: 51.51, tier: 'high', spread: 14, opacity: 0.88, isCity: true, popText: '약 1,500만 명+', desc: '영국 남동부·미들랜즈 고밀도 도시권' },
+      { name: '베네룩스·독일 루르 공업지대', iso3: 'DEU', continent: '유럽', lon: 6.10, lat: 51.40, tier: 'high', spread: 16, opacity: 0.90, isCity: true, popText: '약 4,000만 명', desc: '네덜란드·벨기에·라인-루르 유럽 핵심 인구축' },
+      { name: '파리 수도권', iso3: 'FRA', continent: '유럽', lon: 2.35, lat: 48.86, tier: 'high', spread: 13, opacity: 0.85, isCity: true, popText: '약 1,300만 명', desc: '일드프랑스 초집중 수도권' },
+      { name: '밀라노·포강 평야', iso3: 'ITA', continent: '유럽', lon: 9.80, lat: 45.40, tier: 'high', spread: 13, opacity: 0.84, isCity: true, popText: '약 2,000만 명', desc: '이탈리아 북부 알프스 남록 산업 평야' },
+      { name: '로마·나폴리 중남부', iso3: 'ITA', continent: '유럽', lon: 13.50, lat: 41.40, tier: 'mid', spread: 11, opacity: 0.74, isCity: false, popText: '약 1,000만 명', desc: '이탈리아 서부 티레니아 해안' },
+      { name: '독일 남부·스위스', iso3: 'DEU', continent: '유럽', lon: 9.80, lat: 48.40, tier: 'mid', spread: 14, opacity: 0.76, isCity: false, popText: '약 2,500만 명', desc: '뮌헨·슈투트가르트·취리히 알프스 북록' },
+      { name: '베를린·폴란드 중남부', iso3: 'POL', continent: '유럽', lon: 18.00, lat: 51.60, tier: 'mid', spread: 17, opacity: 0.74, isCity: false, popText: '약 3,200만 명', desc: '베를린·바르샤바·실레시아 중부유럽 평원' },
+      { name: '마드리드·바르셀로나', iso3: 'ESP', continent: '유럽', lon: -2.00, lat: 40.80, tier: 'mid', spread: 13, opacity: 0.70, isCity: true, popText: '약 1,300만 명', desc: '이베리아 반도 중심 및 지중해 연안 집중' },
+      { name: '모스크바·러시아 서부', iso3: 'RUS', continent: '유럽', lon: 37.62, lat: 55.76, tier: 'high', spread: 18, opacity: 0.86, isCity: true, popText: '약 2,100만 명', desc: '러시아 인구의 약 75%가 우랄 산맥 서쪽 유럽부에 집중' },
+      { name: '상트페테르부르크', iso3: 'RUS', continent: '유럽', lon: 30.33, lat: 59.93, tier: 'mid', spread: 11, opacity: 0.68, isCity: false, popText: '약 650만 명', desc: '발트해 동부 연안 거점' },
+      { name: '키이우·우크라이나 중동부', iso3: 'UKR', continent: '유럽', lon: 31.50, lat: 49.50, tier: 'mid', spread: 15, opacity: 0.68, isCity: false, popText: '약 2,000만 명', desc: '드니프로강 유역 비옥 흑토 지대' },
+
+      // === 아프리카 (나일강 삼각주·계곡, 서아프리카 기니만·나이지리아, 동아프리카 대호수·에티오피아 고원, 남아공) ===
+      { name: '카이로·나일강 삼각주', iso3: 'EGY', continent: '아프리카', lon: 31.24, lat: 30.04, tier: 'high', spread: 13, opacity: 0.98, isCity: true, popText: '약 6,000만 명+', desc: '이집트 인구의 95% 이상이 나일강 삼각주·계곡에 극단적 집중' },
+      { name: '나일강 상류 계곡', iso3: 'EGY', continent: '아프리카', lon: 31.80, lat: 26.80, tier: 'high', spread: 8, opacity: 0.85, isCity: false, popText: '약 3,500만 명', desc: '사막을 가르는 나일강 양안 좁은 녹지대' },
+      { name: '알제·카사블랑카 마그레브 연안', iso3: 'DZA', continent: '아프리카', lon: 2.00, lat: 35.80, tier: 'mid', spread: 16, opacity: 0.76, isCity: false, popText: '약 5,000만 명', desc: '사하라 북쪽 지중해·대서양 연안 집중' },
+      { name: '라고스·나이지리아 남부', iso3: 'NGA', continent: '아프리카', lon: 4.50, lat: 6.45, tier: 'high', spread: 17, opacity: 0.96, isCity: true, popText: '약 2,600만 명+', desc: '아프리카 최대 인구 밀집지 기니만 연안' },
+      { name: '카노·나이지리아 북부', iso3: 'NGA', continent: '아프리카', lon: 8.52, lat: 12.00, tier: 'high', spread: 16, opacity: 0.88, isCity: false, popText: '약 6,000만 명', desc: '서아프리카 사헬 남부 고밀도 농업·상업권' },
+      { name: '아크라·아비장 서아프리카 연안', iso3: 'GHA', continent: '아프리카', lon: -1.80, lat: 5.80, tier: 'mid', spread: 14, opacity: 0.80, isCity: false, popText: '약 3,500만 명', desc: '가나·코트디부아르 대서양 연안 벨트' },
+      { name: '킨샤사·콩고강 하류', iso3: 'COD', continent: '아프리카', lon: 15.27, lat: -4.44, tier: 'high', spread: 12, opacity: 0.88, isCity: true, popText: '약 1,800만 명', desc: '아프리카 중부 최대 메가시티' },
+      { name: '아디스아바바·에티오피아 고원', iso3: 'ETH', continent: '아프리카', lon: 38.74, lat: 9.03, tier: 'high', spread: 18, opacity: 0.90, isCity: true, popText: '약 9,000만 명', desc: '동아프리카 서늘한 고원 지대 대규모 밀집' },
+      { name: '빅토리아호·동아프리카 대호수', iso3: 'UGA', continent: '아프리카', lon: 31.80, lat: -0.80, tier: 'high', spread: 18, opacity: 0.92, isCity: true, popText: '약 1억 명', desc: '우간다·르완다·부룬디·케냐 서부 초밀집 호수권' },
+      { name: '나이로비·케냐 중부 고원', iso3: 'KEN', continent: '아프리카', lon: 36.82, lat: -1.29, tier: 'mid', spread: 13, opacity: 0.82, isCity: true, popText: '약 2,500만 명', desc: '케냐 고원 및 리프트밸리 밀집지' },
+      { name: '다르에스살람·동부 해안', iso3: 'TZA', continent: '아프리카', lon: 39.28, lat: -6.79, tier: 'mid', spread: 12, opacity: 0.72, isCity: false, popText: '약 1,500만 명', desc: '탄자니아 인도양 연안 중심지' },
+      { name: '요하네스버그·하우텡', iso3: 'ZAF', continent: '아프리카', lon: 28.05, lat: -26.20, tier: 'high', spread: 14, opacity: 0.84, isCity: true, popText: '약 1,600만 명', desc: '남아공 내륙 고원 최대 도시권' },
+      { name: '케이프타운·더반 연안', iso3: 'ZAF', continent: '아프리카', lon: 30.80, lat: -29.85, tier: 'mid', spread: 12, opacity: 0.70, isCity: false, popText: '약 1,500만 명', desc: '남아공 남동부 해안 지대' },
+
+      // === 북아메리카 (미국 동부 보스워시, 오대호, 캘리포니아, 텍사스, 멕시코 중부 고원, 카리브해) ===
+      { name: '뉴욕·보스턴·워싱턴 동부 벨트', iso3: 'USA', continent: '북아메리카', lon: -74.01, lat: 40.71, tier: 'high', spread: 17, opacity: 0.92, isCity: true, popText: '약 5,200만 명', desc: '미국 북동부 메갈로폴리스(BosWash)' },
+      { name: '시카고·토론토 오대호 연안', iso3: 'USA', continent: '북아메리카', lon: -84.00, lat: 42.30, tier: 'high', spread: 18, opacity: 0.84, isCity: true, popText: '약 4,500만 명', desc: '미국 중서부 및 캐나다 남부(인구 50% 이상 집중)' },
+      { name: '애틀랜타·플로리다 남동부', iso3: 'USA', continent: '북아메리카', lon: -82.50, lat: 30.50, tier: 'mid', spread: 18, opacity: 0.76, isCity: false, popText: '약 4,500만 명', desc: '미국 선벨트 남동부 대서양·걸프 연안' },
+      { name: '댈러스·휴스턴 텍사스 삼각지대', iso3: 'USA', continent: '북아메리카', lon: -96.80, lat: 31.20, tier: 'high', spread: 15, opacity: 0.80, isCity: true, popText: '약 2,200만 명', desc: '미국 남부 급성장 대도시권' },
+      { name: '로스앤젤레스·샌프란시스코', iso3: 'USA', continent: '북아메리카', lon: -119.50, lat: 35.50, tier: 'high', spread: 15, opacity: 0.88, isCity: true, popText: '약 3,200만 명', desc: '미국 서부 캘리포니아 태평양 연안 집중' },
+      { name: '시애틀·밴쿠버 북서부', iso3: 'USA', continent: '북아메리카', lon: -122.40, lat: 48.20, tier: 'low', spread: 10, opacity: 0.60, isCity: false, popText: '약 800만 명', desc: '태평양 북서부 연안 거점' },
+      { name: '멕시코시티·멕시코 중부 고원', iso3: 'MEX', continent: '북아메리카', lon: -99.13, lat: 19.43, tier: 'high', spread: 18, opacity: 0.94, isCity: true, popText: '약 4,500만 명+', desc: '멕시코시티·과달라하라·푸에블라 중부 고원 집중' },
+      { name: '과테말라·중미 태평양 연안', iso3: 'GTM', continent: '북아메리카', lon: -89.50, lat: 14.10, tier: 'mid', spread: 13, opacity: 0.78, isCity: false, popText: '약 3,500만 명', desc: '과테말라·엘살바도르·온두라스 고원·연안' },
+      { name: '히스파니올라·카리브해', iso3: 'HTI', continent: '북아메리카', lon: -72.00, lat: 19.00, tier: 'mid', spread: 12, opacity: 0.82, isCity: false, popText: '약 2,400만 명', desc: '아이티·도미니카 공화국 고밀도 도서' },
+
+      // === 남아메리카 (브라질 대서양 연안 집중 vs 아마존 텅 빔, 부에노스아이레스, 안데스 도시) ===
+      { name: '상파울루·리우데자네이루', iso3: 'BRA', continent: '남아메리카', lon: -45.50, lat: -23.20, tier: 'high', spread: 17, opacity: 0.94, isCity: true, popText: '약 4,500만 명', desc: '브라질 남동부 대서양 연안 초대형 밀집지' },
+      { name: '살바도르·레시페 북동부 해안', iso3: 'BRA', continent: '남아메리카', lon: -36.50, lat: -9.50, tier: 'mid', spread: 16, opacity: 0.78, isCity: false, popText: '약 3,500만 명', desc: '브라질 북동부 대서양 연안 집중 (아마존 내륙과 대조)' },
+      { name: '부에노스아이레스·라플라타', iso3: 'ARG', continent: '남아메리카', lon: -58.38, lat: -34.60, tier: 'high', spread: 14, opacity: 0.88, isCity: true, popText: '약 1,800만 명', desc: '아르헨티나 인구의 3분의 1 이상 집중' },
+      { name: '보고타·메데인 안데스 북부', iso3: 'COL', continent: '남아메리카', lon: -74.50, lat: 5.50, tier: 'high', spread: 15, opacity: 0.84, isCity: true, popText: '약 3,000만 명', desc: '콜롬비아 안데스 산간 고원 집중 분포' },
+      { name: '카라카스·베네수엘라 북부 연안', iso3: 'VEN', continent: '남아메리카', lon: -67.50, lat: 10.20, tier: 'mid', spread: 12, opacity: 0.74, isCity: false, popText: '약 1,800만 명', desc: '카리브해 연안 산맥 지대' },
+      { name: '리마·페루 태평양 연안', iso3: 'PER', continent: '남아메리카', lon: -77.04, lat: -12.05, tier: 'high', spread: 11, opacity: 0.84, isCity: true, popText: '약 1,200만 명', desc: '페루 인구의 3분의 1이 몰린 해안 수도' },
+      { name: '산티아고·칠레 중부 계곡', iso3: 'CHL', continent: '남아메리카', lon: -70.67, lat: -33.45, tier: 'mid', spread: 11, opacity: 0.80, isCity: true, popText: '약 900만 명', desc: '칠레 중부 지중해성 기후 계곡 집중' },
+
+      // === 오세아니아 (호주 남동부 해안 집중 vs 광활한 내륙 사막 텅 빔, 뉴질랜드 북섬) ===
+      { name: '시드니·멜버른·브리즈번', iso3: 'AUS', continent: '오세아니아', lon: 150.20, lat: -34.50, tier: 'high', spread: 15, opacity: 0.84, isCity: true, popText: '약 1,600만 명', desc: '호주 인구의 70% 이상이 남동부 해안에 집중 (내륙은 희박)' },
+      { name: '퍼스·호주 남서부', iso3: 'AUS', continent: '오세아니아', lon: 115.86, lat: -31.95, tier: 'low', spread: 9, opacity: 0.62, isCity: false, popText: '약 230만 명', desc: '서호주 인도양 연안 거점' },
+      { name: '오클랜드·뉴질랜드 북섬', iso3: 'NZL', continent: '오세아니아', lon: 174.76, lat: -36.85, tier: 'mid', spread: 10, opacity: 0.70, isCity: true, popText: '약 250만 명', desc: '뉴질랜드 북섬 집중 분포' },
+      { name: '파푸아뉴기니 고원', iso3: 'PNG', continent: '오세아니아', lon: 145.00, lat: -6.00, tier: 'low', spread: 11, opacity: 0.62, isCity: false, popText: '약 600만 명', desc: '뉴기니섬 중앙 고원 분지' }
     ];
 
     /*************************************************************************
@@ -1093,182 +1371,50 @@
     }
 
     /*************************************************************************
-     * 5. D3.js 인터랙티브 세계 지도 (Choropleth Map)
+     * 5. 인터랙티브 세계 인구밀도 지도 (D3.js + TopoJSON + 초소형 국가 핀)
      *************************************************************************/
-    let mapSvg, mapG, mapZoom, mapPaths, mapMarkers;
-
-    function updateMarkerScale(k = 1) {
-      if (!mapMarkers) return;
-      const dotRadius = Math.max(1.3, 4.2 / Math.pow(k, 0.72));
-      const strokeW = Math.max(0.3, 1.1 / Math.pow(k, 0.72));
-      const hitRadius = Math.max(2.5, 13 / k);
-      mapMarkers.select('.marker-dot')
-        .attr('r', dotRadius)
-        .attr('stroke-width', strokeW);
-      mapMarkers.select('.marker-hit')
-        .attr('r', hitRadius);
-    }
-
-    async function initWorldMap() {
-      const loadingEl = document.getElementById('map-loading');
-      const errorEl = document.getElementById('map-error');
-      loadingEl.classList.remove('hidden');
-      errorEl.classList.add('hidden');
-
-      try {
-        const world = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
-        const countriesGeo = topojson.feature(world, world.objects.countries).features;
-
-        const width = 960;
-        const height = 480;
-
-        mapSvg = d3.select('#world-map-svg');
-        mapSvg.selectAll('*').remove();
-
-        const projection = d3.geoNaturalEarth1()
-          .scale(175)
-          .translate([width / 2, height / 2 + 18]);
-
-        const path = d3.geoPath().projection(projection);
-
-        mapG = mapSvg.append('g');
-
-        // 줌 설정 (유럽·카리브해 초소형 국가도 정밀하게 탭할 수 있도록 최대 18배 확대)
-        mapZoom = d3.zoom()
-          .scaleExtent([1, 18])
-          .translateExtent([[0, 0], [width, height]])
-          .on('zoom', (event) => {
-            mapG.attr('transform', event.transform);
-            updateMarkerScale(event.transform.k);
-          });
-
-        mapSvg.call(mapZoom);
-
-        // 국가 패스 렌더링 (남극 제외: id "010")
-        const filteredGeo = countriesGeo.filter(f => String(f.id).padStart(3, '0') !== '010');
-
-        // 폴리곤으로 정상 표시되는 국가 목록 수집
-        const matchedIso3 = new Set();
-        filteredGeo.forEach(f => {
-          const c = resolveCountryFromFeature(f);
-          if (c) matchedIso3.add(c.iso3);
-        });
-
-        mapPaths = mapG.selectAll('path')
-          .data(filteredGeo)
-          .join('path')
-          .attr('d', path)
-          .attr('class', 'country-path')
-          .attr('fill', d => {
-            const country = resolveCountryFromFeature(d);
-            return getColorForDensity(country ? country.density : null);
-          })
-          .attr('stroke', () => document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff')
-          .attr('stroke-width', 0.5)
-          .on('mouseenter', function(event, d) {
-            const country = resolveCountryFromFeature(d);
-            showMapTooltip(event, country, d.properties?.name);
-          })
-          .on('mousemove', function(event) {
-            moveMapTooltip(event);
-          })
-          .on('mouseleave', function() {
-            hideMapTooltip();
-          })
-          .on('click', function(event, d) {
-            const country = resolveCountryFromFeature(d);
-            if (country) {
-              selectMapCountry(country.iso3);
-            }
-          });
-
-        // 110m 지도에 누락된 초소형·섬나라 전체에 인터랙티브 원형 핀 렌더링
-        const missingCountries = COUNTRIES
-          .filter(c => !matchedIso3.has(c.iso3) && MICROSTATE_COORDS[c.iso3])
-          .map(c => {
-            const projected = projection(MICROSTATE_COORDS[c.iso3]);
-            return projected ? { country: c, x: projected[0], y: projected[1] } : null;
-          })
-          .filter(Boolean);
-
-        const markerLayer = mapG.append('g').attr('class', 'micro-markers-layer');
-        const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
-
-        mapMarkers = markerLayer.selectAll('g.micro-marker')
-          .data(missingCountries)
-          .join('g')
-          .attr('class', 'micro-marker')
-          .attr('transform', d => `translate(${d.x}, ${d.y})`)
-          .on('mouseenter', function(event, d) {
-            showMapTooltip(event, d.country, d.country.en);
-          })
-          .on('mousemove', function(event) {
-            moveMapTooltip(event);
-          })
-          .on('mouseleave', function() {
-            hideMapTooltip();
-          })
-          .on('click', function(event, d) {
-            event.stopPropagation();
-            selectMapCountry(d.country.iso3);
-          });
-
-        // 태블릿 터치를 위한 투명 확장 히트 영역
-        mapMarkers.append('circle')
-          .attr('class', 'marker-hit')
-          .attr('r', 13)
-          .attr('fill', 'transparent');
-
-        // 실제 표시되는 인구밀도 색상 핀
-        mapMarkers.append('circle')
-          .attr('class', 'marker-dot')
-          .attr('r', 4.2)
-          .attr('fill', d => getColorForDensity(d.country.density))
-          .attr('stroke', strokeColor)
-          .attr('stroke-width', 1.1);
-
-        updateMarkerScale(1);
-        loadingEl.classList.add('hidden');
-      } catch (err) {
-        console.error('World map load error:', err);
-        loadingEl.classList.add('hidden');
-        errorEl.classList.remove('hidden');
-        errorEl.classList.add('flex');
-      }
-    }
-
-    function updateMapColors() {
-      const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
-      if (mapPaths) {
-        mapPaths
-          .attr('fill', d => {
-            const country = resolveCountryFromFeature(d);
-            return getColorForDensity(country ? country.density : null);
-          })
-          .attr('stroke', strokeColor);
-      }
-      if (mapMarkers) {
-        mapMarkers.select('.marker-dot')
-          .attr('fill', d => getColorForDensity(d.country.density))
-          .attr('stroke', strokeColor);
-      }
-    }
-
-    function updateMapColors() {
-      if (!mapPaths) return;
-      const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
-      mapPaths
-        .attr('fill', d => {
-          const country = resolveCountryFromFeature(d);
-          return getColorForDensity(country ? country.density : null);
-        })
-        .attr('stroke', strokeColor);
-    }
-
-    // 툴팁 제어
+    const WORLD_ATLAS_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
     const tooltipEl = document.getElementById('map-tooltip');
+    let worldGeoPromise = null;
+    let mapSvg, mapG, mapZoom, mapPaths, mapMicroMarkers;
+
+    function loadWorldGeo() {
+      if (!worldGeoPromise) {
+        worldGeoPromise = d3.json(WORLD_ATLAS_URL).then(world => {
+          const geo = topojson.feature(world, world.objects.countries).features;
+          // 남극(010) 제외
+          return geo.filter(f => String(f.id).padStart(3, '0') !== '010');
+        }).catch(err => {
+          worldGeoPromise = null;
+          throw err;
+        });
+      }
+      return worldGeoPromise;
+    }
+
+    function moveMapTooltip(event) {
+      if (!tooltipEl || tooltipEl.classList.contains('hidden')) return;
+      const offset = 14;
+      const rect = tooltipEl.getBoundingClientRect();
+      let left = event.clientX + offset;
+      let top = event.clientY + offset;
+
+      if (left + rect.width > window.innerWidth - 12) {
+        left = event.clientX - rect.width - offset;
+      }
+      if (top + rect.height > window.innerHeight - 12) {
+        top = event.clientY - rect.height - offset;
+      }
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideMapTooltip() {
+      if (tooltipEl) tooltipEl.classList.add('hidden');
+    }
 
     function showMapTooltip(event, country, fallbackName) {
+      if (!tooltipEl) return;
       if (country) {
         tooltipEl.innerHTML = `
           <div class="flex items-center justify-between gap-3 mb-1.5">
@@ -1292,39 +1438,157 @@
               <span>${formatArea(country.area)} ${getAreaUnitLabel()}</span>
             </div>
           </div>
-          <div class="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[10px] text-indigo-300 text-center">클릭하여 상세 분석 및 비교</div>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[10px] text-indigo-300 text-center">탭하여 상세 정보 확인</div>
         `;
       } else {
-        tooltipEl.innerHTML = `
-          <div class="font-semibold text-slate-200">${fallbackName || '데이터 없음'}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">주요 순위 데이터셋 미포함 지역</div>
-        `;
+        tooltipEl.innerHTML = `<div class="font-semibold text-slate-200">${fallbackName || '데이터 없음'}</div>`;
       }
       tooltipEl.classList.remove('hidden');
       moveMapTooltip(event);
     }
 
-    function moveMapTooltip(event) {
-      const pad = 14;
-      const rect = tooltipEl.getBoundingClientRect();
-      let left = event.clientX + pad;
-      let top = event.clientY + pad;
+    function updateMicroMarkerScale(k = 1) {
+      if (!mapMicroMarkers) return;
+      const dotRadius = Math.max(1.3, 3.6 / Math.pow(k, 0.72));
+      const strokeW = Math.max(0.35, 1.0 / Math.pow(k, 0.72));
+      const hitRadius = Math.max(2.6, 13 / k);
 
-      if (left + rect.width > window.innerWidth - 10) {
-        left = event.clientX - rect.width - pad;
-      }
-      if (top + rect.height > window.innerHeight - 10) {
-        top = event.clientY - rect.height - pad;
-      }
-      tooltipEl.style.left = `${left}px`;
-      tooltipEl.style.top = `${top}px`;
+      mapMicroMarkers.select('.marker-dot')
+        .attr('r', dotRadius)
+        .attr('stroke-width', strokeW);
+      mapMicroMarkers.select('.marker-hit')
+        .attr('r', hitRadius);
     }
 
-    function hideMapTooltip() {
-      tooltipEl.classList.add('hidden');
+    async function initWorldMap() {
+      const loadingEl = document.getElementById('map-loading');
+      const errorEl = document.getElementById('map-error');
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+
+      try {
+        const filteredGeo = await loadWorldGeo();
+
+        const width = 960;
+        const height = 480;
+
+        mapSvg = d3.select('#world-map-svg');
+        mapSvg.selectAll('*').remove();
+
+        const projection = d3.geoNaturalEarth1()
+          .scale(175)
+          .translate([width / 2, height / 2 + 18]);
+
+        const path = d3.geoPath().projection(projection);
+        mapG = mapSvg.append('g');
+
+        mapZoom = d3.zoom()
+          .scaleExtent([1, 18])
+          .translateExtent([[0, 0], [width, height]])
+          .on('zoom', (event) => {
+            mapG.attr('transform', event.transform);
+            updateMicroMarkerScale(event.transform.k);
+          });
+
+        mapSvg.call(mapZoom);
+
+        const isDark = document.documentElement.classList.contains('dark');
+
+        // 1) 국가 폴리곤 렌더링
+        mapPaths = mapG.append('g').attr('class', 'countries-layer')
+          .selectAll('path')
+          .data(filteredGeo)
+          .join('path')
+          .attr('d', path)
+          .attr('class', 'country-path')
+          .attr('fill', d => {
+            const c = resolveCountryFromFeature(d);
+            return getColorForDensity(c ? c.density : null);
+          })
+          .attr('stroke', isDark ? '#0f172a' : '#ffffff')
+          .attr('stroke-width', 0.5)
+          .on('mouseenter', function(event, d) {
+            showMapTooltip(event, resolveCountryFromFeature(d), d.properties?.name);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            const c = resolveCountryFromFeature(d);
+            if (c) selectMapCountry(c.iso3);
+          });
+
+        // 2) 초소형 국가 및 섬나라 원형 핀 렌더링 (모나코·바티칸·싱가포르 등 197개국 전체 선택 가능)
+        const microData = Object.entries(MICROSTATE_COORDS)
+          .map(([iso3, coords]) => {
+            const country = COUNTRY_BY_ISO3.get(iso3);
+            const pt = projection(coords);
+            return (country && pt) ? { country, x: pt[0], y: pt[1] } : null;
+          })
+          .filter(Boolean);
+
+        mapMicroMarkers = mapG.append('g').attr('class', 'microstates-layer')
+          .selectAll('g.micro-marker')
+          .data(microData)
+          .join('g')
+          .attr('class', 'micro-marker')
+          .attr('transform', d => `translate(${d.x}, ${d.y})`)
+          .on('mouseenter', function(event, d) {
+            showMapTooltip(event, d.country, d.country.en);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            event.stopPropagation();
+            selectMapCountry(d.country.iso3);
+          });
+
+        mapMicroMarkers.append('circle')
+          .attr('class', 'marker-hit')
+          .attr('r', 13)
+          .attr('fill', 'transparent');
+
+        mapMicroMarkers.append('circle')
+          .attr('class', 'marker-dot')
+          .attr('r', 3.6)
+          .attr('fill', d => getColorForDensity(d.country.density))
+          .attr('stroke', isDark ? '#0f172a' : '#ffffff')
+          .attr('stroke-width', 1.0);
+
+        updateMicroMarkerScale(1);
+        loadingEl.classList.add('hidden');
+      } catch (err) {
+        console.error('World map load error:', err);
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorEl.classList.add('flex');
+      }
     }
 
-    // 태블릿 터치 최적화: 지도 국가 선택 & 미리보기 바 업데이트
+    function updateMapColors() {
+      const isDark = document.documentElement.classList.contains('dark');
+      if (mapPaths) {
+        mapPaths
+          .attr('fill', d => {
+            const c = resolveCountryFromFeature(d);
+            return getColorForDensity(c ? c.density : null);
+          })
+          .attr('stroke', isDark ? '#0f172a' : '#ffffff');
+      }
+      if (mapMicroMarkers) {
+        mapMicroMarkers.select('.marker-dot')
+          .attr('fill', d => getColorForDensity(d.country.density))
+          .attr('stroke', isDark ? '#0f172a' : '#ffffff');
+      }
+    }
+
     function selectMapCountry(iso3) {
       const country = COUNTRY_BY_ISO3.get(iso3);
       if (!country) return;
@@ -1336,8 +1600,8 @@
           return c && c.iso3 === iso3;
         });
       }
-      if (mapMarkers) {
-        mapMarkers.classed('selected-country', d => d.country.iso3 === iso3);
+      if (mapMicroMarkers) {
+        mapMicroMarkers.classed('selected-country', d => d.country.iso3 === iso3);
       }
 
       updateMapPreviewBar();
@@ -1359,7 +1623,6 @@
       document.getElementById('preview-density').textContent = `${formatDensity(c.density)} ${getUnitLabel()}`;
       document.getElementById('preview-pop').textContent = `${formatPopCompact(c.pop)} 명`;
       document.getElementById('preview-area').textContent = `${formatArea(c.area)} ${getAreaUnitLabel()}`;
-
       bar.classList.remove('hidden');
     }
 
@@ -1367,7 +1630,451 @@
       state.previewIso3 = null;
       document.getElementById('map-preview-bar').classList.add('hidden');
       if (mapPaths) mapPaths.classed('selected-country', false);
-      if (mapMarkers) mapMarkers.classed('selected-country', false);
+      if (mapMicroMarkers) mapMicroMarkers.classed('selected-country', false);
+    }
+
+    /*************************************************************************
+     * 5-B. 전세계 인구 밀집 분포 지도 (지리적 히트맵 + 주요 메가시티 거점)
+     *************************************************************************/
+    let popMapSvg, popMapG, popMapZoom, popMapPaths, popHeatBlobs, popCityMarkers;
+
+    function renderRegionalShareBar() {
+      const totalEl = document.getElementById('pop-world-total-label');
+      if (totalEl) totalEl.textContent = `197개국 합계 약 ${(TOTAL_WORLD_POP / 100000000).toFixed(2)}억 명`;
+
+      const regionStats = CONTINENTS.filter(c => c !== '전체')
+        .map(cont => ({
+          continent: cont,
+          pop: CONTINENT_POP_TOTAL[cont] || 0,
+          share: ((CONTINENT_POP_TOTAL[cont] || 0) / TOTAL_WORLD_POP) * 100,
+          color: CONTINENT_META[cont].base
+        }))
+        .sort((a, b) => b.pop - a.pop);
+
+      const barEl = document.getElementById('region-share-bar');
+      barEl.innerHTML = regionStats.map(r => {
+        const dimmed = state.popMapContinent !== '전체' && state.popMapContinent !== r.continent;
+        return `
+          <button type="button" onclick="setPopMapContinent('${r.continent}')" title="${r.continent}: ${formatPopCompact(r.pop)}명 (${r.share.toFixed(1)}%)"
+            class="h-full transition-all duration-300 hover:brightness-110 focus:outline-none"
+            style="width: ${r.share}%; background-color: ${r.color}; opacity: ${dimmed ? 0.25 : 1};"></button>
+        `;
+      }).join('');
+
+      const chipsEl = document.getElementById('region-filter-chips');
+      const allActive = state.popMapContinent === '전체';
+      chipsEl.innerHTML = `
+        <button type="button" onclick="setPopMapContinent('전체')" class="shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-all ${
+          allActive
+            ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm'
+            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
+        }">
+          전체 100%
+        </button>
+      ` + regionStats.map(r => {
+        const active = state.popMapContinent === r.continent;
+        return `
+          <button type="button" onclick="setPopMapContinent('${r.continent}')" class="shrink-0 min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-all ${
+            active
+              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm'
+              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-slate-400'
+          }">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${r.color}"></span>
+            <span>${r.continent}</span>
+            <span class="text-[11px] ${active ? 'opacity-80' : 'text-slate-400'}">${r.share.toFixed(1)}%</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPopLegend() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const titleEl = document.getElementById('pop-legend-title');
+      const container = document.getElementById('pop-map-legend');
+      const grad = isDark
+        ? 'linear-gradient(90deg, #1e293b 0%, #9a3412 35%, #f97316 68%, #fef08a 100%)'
+        : 'linear-gradient(90deg, #e2e8f0 0%, #fde047 35%, #f97316 68%, #b91c1c 100%)';
+
+      titleEl.textContent = state.popMapMode === 'cities'
+        ? '인구 집중도 (열지도 + 주요 메가시티)'
+        : '인구 집중도 (열지도)';
+
+      container.innerHTML = `
+        <div class="w-44 sm:w-52 h-2.5 rounded-full border border-black/10 dark:border-white/10" style="background: ${grad}"></div>
+        <div class="flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400 w-44 sm:w-52">
+          <span>희박 (사막·극지)</span>
+          <span>밀집</span>
+          <span class="font-bold text-rose-600 dark:text-amber-300">초밀집</span>
+        </div>
+      `;
+    }
+
+    function updatePopCityScale(k = 1) {
+      if (!popCityMarkers) return;
+      const dotRadius = Math.max(1.6, 4.0 / Math.pow(k, 0.72));
+      const strokeW = Math.max(0.4, 1.3 / Math.pow(k, 0.72));
+      const hitRadius = Math.max(3.0, 14 / k);
+      popCityMarkers.select('.cluster-dot')
+        .attr('r', dotRadius)
+        .attr('stroke-width', strokeW);
+      popCityMarkers.select('.cluster-hit')
+        .attr('r', hitRadius);
+    }
+
+    function showPopClusterTooltip(event, cluster) {
+      const country = COUNTRY_BY_ISO3.get(cluster.iso3);
+      tooltipEl.innerHTML = `
+        <div class="flex items-center justify-between gap-3 mb-1.5">
+          <div class="font-bold text-sm flex items-center gap-1.5">
+            <span>${country ? country.flag : '📍'}</span>
+            <span>${cluster.name}</span>
+          </div>
+          <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-bold">밀집 거점</span>
+        </div>
+        <div class="text-[11px] text-slate-300 space-y-0.5">
+          <div class="flex justify-between gap-4">
+            <span class="text-slate-400">권역 인구</span>
+            <span class="font-bold text-white">${cluster.popText}</span>
+          </div>
+          <div class="text-slate-400 pt-0.5 leading-snug">${cluster.desc}</div>
+        </div>
+        <div class="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[10px] text-rose-300 text-center">탭하여 상세 정보 확인</div>
+      `;
+      tooltipEl.classList.remove('hidden');
+      moveMapTooltip(event);
+    }
+
+    function showPopCountryTooltip(event, country, fallbackName) {
+      if (country) {
+        tooltipEl.innerHTML = `
+          <div class="flex items-center justify-between gap-3 mb-1.5">
+            <div class="font-bold text-sm flex items-center gap-1.5">
+              <span>${country.flag}</span>
+              <span>${country.ko}</span>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-bold">인구 #${country.popRank}</span>
+          </div>
+          <div class="text-[11px] text-slate-300 space-y-0.5">
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">총인구</span>
+              <span class="font-bold text-white">${formatPopCompact(country.pop)}명</span>
+            </div>
+            <div class="flex justify-between gap-4">
+              <span class="text-slate-400">세계 비중</span>
+              <span>${country.popShare.toFixed(2)}%</span>
+            </div>
+          </div>
+        `;
+      } else {
+        tooltipEl.innerHTML = `<div class="font-semibold text-slate-200">${fallbackName || '지역'}</div>`;
+      }
+      tooltipEl.classList.remove('hidden');
+      moveMapTooltip(event);
+    }
+
+    function defineHeatmapGradients(defs) {
+      const isDark = document.documentElement.classList.contains('dark');
+      defs.selectAll('radialGradient').remove();
+
+      const configs = isDark ? [
+        { id: 'heat-high', stops: [
+          { offset: '0%', color: '#fef08a', opacity: 0.95 },
+          { offset: '28%', color: '#fb923c', opacity: 0.78 },
+          { offset: '62%', color: '#dc2626', opacity: 0.42 },
+          { offset: '100%', color: '#7f1d1d', opacity: 0 }
+        ]},
+        { id: 'heat-mid', stops: [
+          { offset: '0%', color: '#fdba74', opacity: 0.82 },
+          { offset: '42%', color: '#ea580c', opacity: 0.52 },
+          { offset: '100%', color: '#7c2d12', opacity: 0 }
+        ]},
+        { id: 'heat-low', stops: [
+          { offset: '0%', color: '#fb923c', opacity: 0.62 },
+          { offset: '55%', color: '#c2410c', opacity: 0.28 },
+          { offset: '100%', color: '#431407', opacity: 0 }
+        ]}
+      ] : [
+        { id: 'heat-high', stops: [
+          { offset: '0%', color: '#991b1b', opacity: 0.92 },
+          { offset: '28%', color: '#dc2626', opacity: 0.78 },
+          { offset: '60%', color: '#f97316', opacity: 0.46 },
+          { offset: '84%', color: '#facc15', opacity: 0.20 },
+          { offset: '100%', color: '#fef08a', opacity: 0 }
+        ]},
+        { id: 'heat-mid', stops: [
+          { offset: '0%', color: '#ea580c', opacity: 0.80 },
+          { offset: '45%', color: '#fb923c', opacity: 0.48 },
+          { offset: '80%', color: '#fde047', opacity: 0.18 },
+          { offset: '100%', color: '#fef9c3', opacity: 0 }
+        ]},
+        { id: 'heat-low', stops: [
+          { offset: '0%', color: '#f59e0b', opacity: 0.60 },
+          { offset: '55%', color: '#fde047', opacity: 0.28 },
+          { offset: '100%', color: '#fef9c3', opacity: 0 }
+        ]}
+      ];
+
+      configs.forEach(cfg => {
+        const g = defs.append('radialGradient').attr('id', cfg.id);
+        cfg.stops.forEach(s => {
+          g.append('stop')
+            .attr('offset', s.offset)
+            .attr('stop-color', s.color)
+            .attr('stop-opacity', s.opacity);
+        });
+      });
+    }
+
+    async function initPopulationMap() {
+      const loadingEl = document.getElementById('pop-map-loading');
+      const errorEl = document.getElementById('pop-map-error');
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+
+      try {
+        const filteredGeo = await loadWorldGeo();
+
+        const width = 960;
+        const height = 480;
+
+        popMapSvg = d3.select('#pop-map-svg');
+        popMapSvg.selectAll('*').remove();
+
+        const projection = d3.geoNaturalEarth1()
+          .scale(175)
+          .translate([width / 2, height / 2 + 18]);
+
+        const path = d3.geoPath().projection(projection);
+
+        // 열지도 그라데이션 & 육지 클리핑 마스크 정의 (바다로 색이 번지지 않도록 해안선 내부로 깔끔하게 클리핑)
+        const defs = popMapSvg.append('defs');
+        defineHeatmapGradients(defs);
+
+        const clipPath = defs.append('clipPath').attr('id', 'pop-land-clip');
+        clipPath.selectAll('path')
+          .data(filteredGeo)
+          .join('path')
+          .attr('d', path);
+
+        popMapG = popMapSvg.append('g');
+
+        popMapZoom = d3.zoom()
+          .scaleExtent([1, 18])
+          .translateExtent([[0, 0], [width, height]])
+          .on('zoom', (event) => {
+            popMapG.attr('transform', event.transform);
+            updatePopCityScale(event.transform.k);
+          });
+
+        popMapSvg.call(popMapZoom);
+
+        // 1) 베이스 세계 지도 (중립 톤으로 깔아 열지도가 극명하게 대비되도록 구성)
+        const isDark = document.documentElement.classList.contains('dark');
+        popMapPaths = popMapG.append('g').attr('class', 'base-land-layer')
+          .selectAll('path')
+          .data(filteredGeo)
+          .join('path')
+          .attr('d', path)
+          .attr('class', 'country-path')
+          .attr('fill', isDark ? '#1e293b' : '#e2e8f0')
+          .attr('stroke', isDark ? '#334155' : '#cbd5e1')
+          .attr('stroke-width', 0.5)
+          .on('mouseenter', function(event, d) {
+            showPopCountryTooltip(event, resolveCountryFromFeature(d), d.properties?.name);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            const country = resolveCountryFromFeature(d);
+            if (country) selectPopMapCountry(country.iso3);
+          });
+
+        // 2) 실제 인구 밀집 열지도(Heatmap) 레이어 (육지 클리핑 적용)
+        const projectedClusters = POP_CLUSTERS.map(c => {
+          const p = projection([c.lon, c.lat]);
+          return p ? { ...c, x: p[0], y: p[1] } : null;
+        }).filter(Boolean);
+
+        const heatLayer = popMapG.append('g')
+          .attr('class', 'heatmap-layer')
+          .attr('clip-path', 'url(#pop-land-clip)');
+
+        popHeatBlobs = heatLayer.selectAll('circle')
+          .data(projectedClusters)
+          .join('circle')
+          .attr('cx', d => d.x)
+          .attr('cy', d => d.y)
+          .attr('r', d => d.spread)
+          .attr('fill', d => `url(#heat-${d.tier})`)
+          .attr('opacity', d => d.opacity);
+
+        // 3) 주요 메가시티 거점 포인트 레이어 ('+ 주요 메가시티' 모드에서 활성화)
+        const cityClusters = projectedClusters.filter(c => c.isCity);
+        const cityLayer = popMapG.append('g').attr('class', 'city-markers-layer');
+
+        popCityMarkers = cityLayer.selectAll('g.cluster-marker')
+          .data(cityClusters)
+          .join('g')
+          .attr('class', 'cluster-marker')
+          .attr('transform', d => `translate(${d.x}, ${d.y})`)
+          .on('mouseenter', function(event, d) {
+            showPopClusterTooltip(event, d);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            event.stopPropagation();
+            selectPopCluster(d);
+          });
+
+        popCityMarkers.append('circle')
+          .attr('class', 'cluster-hit')
+          .attr('r', 14)
+          .attr('fill', 'transparent');
+
+        popCityMarkers.append('circle')
+          .attr('class', 'cluster-dot')
+          .attr('r', 4.0)
+          .attr('fill', '#ffffff')
+          .attr('stroke', '#dc2626')
+          .attr('stroke-width', 1.3);
+
+        updatePopCityScale(1);
+        updatePopMapColors();
+        loadingEl.classList.add('hidden');
+      } catch (err) {
+        console.error('Population map load error:', err);
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        errorEl.classList.add('flex');
+      }
+    }
+
+    function updatePopMapColors() {
+      if (!popMapSvg) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const filterCont = state.popMapContinent;
+
+      defineHeatmapGradients(popMapSvg.select('defs'));
+
+      if (popMapPaths) {
+        popMapPaths
+          .attr('fill', isDark ? '#1e293b' : '#e2e8f0')
+          .attr('stroke', isDark ? '#334155' : '#cbd5e1')
+          .attr('opacity', d => {
+            if (filterCont === '전체') return 1;
+            const c = resolveCountryFromFeature(d);
+            return (c && c.continent === filterCont) ? 1 : 0.35;
+          });
+      }
+
+      if (popHeatBlobs) {
+        popHeatBlobs
+          .attr('fill', d => `url(#heat-${d.tier})`)
+          .attr('opacity', d => {
+            if (filterCont === '전체') return d.opacity;
+            return d.continent === filterCont ? d.opacity : 0.06;
+          });
+      }
+
+      if (popCityMarkers) {
+        const showCities = state.popMapMode === 'cities';
+        popCityMarkers
+          .style('display', showCities ? null : 'none')
+          .attr('opacity', d => {
+            if (filterCont === '전체') return 1;
+            return d.continent === filterCont ? 1 : 0.12;
+          });
+        popCityMarkers.select('.cluster-dot')
+          .attr('fill', isDark ? '#fef08a' : '#ffffff')
+          .attr('stroke', isDark ? '#ea580c' : '#b91c1c');
+      }
+    }
+
+    function setPopMapMode(mode) {
+      state.popMapMode = mode;
+      const btnHeat = document.getElementById('btn-pop-mode-heat');
+      const btnCities = document.getElementById('btn-pop-mode-cities');
+      const activeCls = ['bg-white', 'dark:bg-slate-700', 'text-rose-600', 'dark:text-rose-300', 'shadow-sm'];
+      const inactiveCls = ['text-slate-600', 'dark:text-slate-400'];
+
+      if (mode === 'heat') {
+        btnHeat.classList.add(...activeCls);
+        btnHeat.classList.remove(...inactiveCls);
+        btnCities.classList.remove(...activeCls);
+        btnCities.classList.add(...inactiveCls);
+      } else {
+        btnCities.classList.add(...activeCls);
+        btnCities.classList.remove(...inactiveCls);
+        btnHeat.classList.remove(...activeCls);
+        btnHeat.classList.add(...inactiveCls);
+      }
+
+      renderPopLegend();
+      updatePopMapColors();
+    }
+
+    function setPopMapContinent(cont) {
+      state.popMapContinent = (state.popMapContinent === cont && cont !== '전체') ? '전체' : cont;
+      renderRegionalShareBar();
+      updatePopMapColors();
+    }
+
+    function selectPopCluster(cluster) {
+      const country = COUNTRY_BY_ISO3.get(cluster.iso3);
+      state.popPreviewIso3 = cluster.iso3;
+
+      if (popMapPaths) popMapPaths.classed('selected-country', false);
+      if (popCityMarkers) {
+        popCityMarkers.classed('selected-cluster', d => d.name === cluster.name);
+      }
+
+      const bar = document.getElementById('pop-preview-bar');
+      document.getElementById('pop-preview-flag').textContent = country ? country.flag : '📍';
+      document.getElementById('pop-preview-name').textContent = cluster.name;
+      document.getElementById('pop-preview-rank').textContent = '초밀집 거점';
+      document.getElementById('pop-preview-continent').textContent = `${cluster.continent}${country ? ' · ' + country.ko : ''}`;
+      document.getElementById('pop-preview-pop').textContent = cluster.popText;
+      document.getElementById('pop-preview-desc').textContent = cluster.desc;
+      bar.classList.remove('hidden');
+    }
+
+    function selectPopMapCountry(iso3) {
+      const country = COUNTRY_BY_ISO3.get(iso3);
+      if (!country) return;
+      state.popPreviewIso3 = iso3;
+
+      if (popCityMarkers) popCityMarkers.classed('selected-cluster', false);
+      if (popMapPaths) {
+        popMapPaths.classed('selected-country', d => {
+          const c = resolveCountryFromFeature(d);
+          return c && c.iso3 === iso3;
+        });
+      }
+
+      const bar = document.getElementById('pop-preview-bar');
+      document.getElementById('pop-preview-flag').textContent = country.flag;
+      document.getElementById('pop-preview-name').textContent = `${country.ko} (${country.en})`;
+      document.getElementById('pop-preview-rank').textContent = `세계 인구 ${country.popRank}위`;
+      document.getElementById('pop-preview-continent').textContent = country.continent;
+      document.getElementById('pop-preview-pop').textContent = `${formatPopCompact(country.pop)} 명 (세계 ${country.popShare.toFixed(2)}%)`;
+      document.getElementById('pop-preview-desc').textContent = `${country.continent} 내 비중 ${country.regionPopShare.toFixed(2)}%`;
+      bar.classList.remove('hidden');
+    }
+
+    function clearPopMapPreview() {
+      state.popPreviewIso3 = null;
+      document.getElementById('pop-preview-bar').classList.add('hidden');
+      if (popMapPaths) popMapPaths.classed('selected-country', false);
+      if (popCityMarkers) popCityMarkers.classed('selected-cluster', false);
     }
 
     /*************************************************************************
@@ -1561,6 +2268,8 @@
       try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
       renderLegend();
       updateMapColors();
+      renderPopLegend();
+      updatePopMapColors();
       renderTable();
     }
 
@@ -1615,6 +2324,23 @@
         if (mapSvg && mapZoom) mapSvg.transition().duration(350).call(mapZoom.transform, d3.zoomIdentity);
       });
 
+      // 지역별 인구분포 지도 컨트롤
+      document.getElementById('btn-pop-mode-heat').addEventListener('click', () => setPopMapMode('heat'));
+      document.getElementById('btn-pop-mode-cities').addEventListener('click', () => setPopMapMode('cities'));
+      document.getElementById('btn-pop-zoom-in').addEventListener('click', () => {
+        if (popMapSvg && popMapZoom) popMapSvg.transition().duration(300).call(popMapZoom.scaleBy, 1.5);
+      });
+      document.getElementById('btn-pop-zoom-out').addEventListener('click', () => {
+        if (popMapSvg && popMapZoom) popMapSvg.transition().duration(300).call(popMapZoom.scaleBy, 0.67);
+      });
+      document.getElementById('btn-pop-zoom-reset').addEventListener('click', () => {
+        if (popMapSvg && popMapZoom) popMapSvg.transition().duration(350).call(popMapZoom.transform, d3.zoomIdentity);
+      });
+      document.getElementById('btn-pop-preview-detail').addEventListener('click', () => {
+        if (state.popPreviewIso3) openCountryModal(state.popPreviewIso3);
+      });
+      document.getElementById('btn-pop-preview-close').addEventListener('click', clearPopMapPreview);
+
       // 모달 닫기 & 비교 국가 변경
       document.getElementById('btn-close-modal').addEventListener('click', closeCountryModal);
       document.getElementById('btn-preview-detail').addEventListener('click', () => {
@@ -1643,7 +2369,10 @@
       renderTop10Chips();
       renderContinentTabs();
       renderTable();
+      renderRegionalShareBar();
+      renderPopLegend();
       initWorldMap();
+      initPopulationMap();
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
