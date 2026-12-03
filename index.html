@@ -195,41 +195,9 @@
   <!-- 메인 컨테이너 -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
 
-    <!-- 1. 핵심 지표 (KPI) 4개 카드 -->
-    <section aria-label="핵심 요약 지표" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- 카드 1: 세계 최고 인구밀도 -->
-      <button onclick="openCountryModal('MCO')" class="text-left group bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-orange-300 dark:hover:border-orange-700/80 active:scale-[0.98] transition-all">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 최고 인구밀도</span>
-          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">1위</span>
-        </div>
-        <div class="flex items-baseline gap-2">
-          <span class="text-2xl">🇲🇨</span>
-          <span class="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">모나코</span>
-        </div>
-        <div class="mt-2 flex items-baseline justify-between">
-          <p id="kpi-max-density" class="text-2xl font-extrabold text-orange-600 dark:text-orange-400 tracking-tight">19,044 <span class="text-xs font-medium text-slate-500">명/km²</span></p>
-          <span class="text-xs text-slate-400 group-hover:translate-x-0.5 transition-transform">상세보기 →</span>
-        </div>
-      </button>
-
-      <!-- 카드 2: 세계 최저 인구밀도 -->
-      <button onclick="openCountryModal('MNG')" class="text-left group bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700/80 active:scale-[0.98] transition-all">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 최저 인구밀도</span>
-          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">최저</span>
-        </div>
-        <div class="flex items-baseline gap-2">
-          <span class="text-2xl">🇲🇳</span>
-          <span class="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">몽골</span>
-        </div>
-        <div class="mt-2 flex items-baseline justify-between">
-          <p id="kpi-min-density" class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 tracking-tight">2.27 <span class="text-xs font-medium text-slate-500">명/km²</span></p>
-          <span class="text-xs text-slate-400 group-hover:translate-x-0.5 transition-transform">상세보기 →</span>
-        </div>
-      </button>
-
-      <!-- 카드 3: 세계 평균 인구밀도 -->
+    <!-- 1. 핵심 지표 (KPI) 2개 카드 -->
+    <section aria-label="핵심 요약 지표" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <!-- 카드 1: 세계 평균 인구밀도 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">세계 평균 인구밀도</span>
@@ -245,7 +213,7 @@
         </div>
       </div>
 
-      <!-- 카드 4: 대한민국 하이라이트 -->
+      <!-- 카드 2: 대한민국 하이라이트 -->
       <button onclick="openCountryModal('KOR')" class="text-left group relative overflow-hidden bg-gradient-to-br from-indigo-600 to-indigo-700 dark:from-indigo-600 dark:to-indigo-900 rounded-2xl p-5 text-white shadow-md hover:shadow-lg active:scale-[0.98] transition-all">
         <div class="absolute -right-4 -top-4 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
         <div class="flex items-center justify-between mb-2">
@@ -255,10 +223,10 @@
         <div class="flex items-baseline gap-2">
           <span class="text-2xl">🇰🇷</span>
           <span class="text-xl font-extrabold text-white">대한민국</span>
-          <span class="text-xs text-indigo-200 font-medium">세계 평균 8.7배</span>
+          <span id="kpi-kor-ratio" class="text-xs text-indigo-200 font-medium">세계 평균 8.6배</span>
         </div>
         <div class="mt-2 flex items-baseline justify-between">
-          <p id="kpi-kor-density" class="text-2xl font-extrabold text-white tracking-tight">528.8 <span class="text-xs font-medium text-indigo-200">명/km²</span></p>
+          <p id="kpi-kor-density" class="text-2xl font-extrabold text-white tracking-tight">521.5 <span class="text-xs font-medium text-indigo-200">명/km²</span></p>
           <span class="text-xs text-indigo-100 group-hover:translate-x-0.5 transition-transform font-medium">상세비교 →</span>
         </div>
       </button>
@@ -1201,15 +1169,15 @@
      *************************************************************************/
     function updateKPIs() {
       const unitStr = getUnitLabel();
-      const mco = COUNTRY_BY_ISO3.get('MCO');
-      const mng = COUNTRY_BY_ISO3.get('MNG');
       const kor = COUNTRY_BY_ISO3.get('KOR');
 
-      document.getElementById('kpi-max-density').innerHTML = `${formatDensity(mco.density)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
-      document.getElementById('kpi-min-density').innerHTML = `${formatDensity(mng.density)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
       document.getElementById('kpi-avg-density').innerHTML = `${formatDensity(WORLD_AVG_DENSITY_KM)} <span class="text-xs font-medium text-slate-500">${unitStr}</span>`;
       document.getElementById('kpi-kor-density').innerHTML = `${formatDensity(kor.density)} <span class="text-xs font-medium text-indigo-200">${unitStr}</span>`;
       document.getElementById('kpi-kor-rank-badge').textContent = `전체 ${kor.globalRank}위`;
+      const ratioEl = document.getElementById('kpi-kor-ratio');
+      if (ratioEl) {
+        ratioEl.textContent = `세계 평균 ${(kor.density / WORLD_AVG_DENSITY_KM).toFixed(1)}배`;
+      }
     }
 
     function renderLegend() {
