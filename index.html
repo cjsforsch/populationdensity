@@ -78,6 +78,27 @@
       stroke: #fbbf24 !important;
       filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.6));
     }
+    .micro-marker {
+      cursor: pointer;
+    }
+    .micro-marker .marker-dot {
+      transition: fill 0.2s ease, stroke 0.2s ease, opacity 0.2s ease;
+    }
+    .micro-marker:hover .marker-dot {
+      stroke: #1e293b;
+      opacity: 0.95;
+    }
+    .dark .micro-marker:hover .marker-dot {
+      stroke: #f8fafc;
+    }
+    .micro-marker.selected-country .marker-dot {
+      stroke: #4f46e5 !important;
+      filter: drop-shadow(0 0 4px rgba(79, 70, 229, 0.75));
+    }
+    .dark .micro-marker.selected-country .marker-dot {
+      stroke: #fbbf24 !important;
+      filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.8));
+    }
     /* 모달 애니메이션 */
     @keyframes modalFadeIn {
       from { opacity: 0; transform: scale(0.96) translateY(8px); }
@@ -233,7 +254,7 @@
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
             인터랙티브 세계 인구밀도 지도
-            <span class="text-xs font-normal text-slate-500 dark:text-slate-400">(두 손가락 확대/이동 · 국가 탭하여 미리보기)</span>
+            <span class="text-xs font-normal text-slate-500 dark:text-slate-400">(두 손가락 확대/이동 · 초소형·섬나라 원형 핀 포함 197개국 전체 탭 가능)</span>
           </h2>
         </div>
 
@@ -766,6 +787,59 @@
       return null;
     }
 
+    // 저해상도 세계 지도(110m)에서 생략되거나 면적이 매우 작은 초소형·섬나라 좌표 [경도, 위도]
+    const MICROSTATE_COORDS = {
+      // 아시아
+      SGP: [103.8198, 1.3521],
+      BHR: [50.5577, 26.0667],
+      MDV: [73.2207, 3.2028],
+      PSE: [35.2332, 31.9522],
+      BRN: [114.7277, 4.5353],
+      CYP: [33.4299, 35.1264],
+      TLS: [125.7275, -8.8742],
+      // 유럽
+      MCO: [7.4246, 43.7384],
+      VAT: [12.4534, 41.9029],
+      SMR: [12.4578, 43.9424],
+      MLT: [14.3754, 35.9375],
+      LIE: [9.5554, 47.1660],
+      AND: [1.5218, 42.5063],
+      LUX: [6.1296, 49.8153],
+      // 아프리카
+      MUS: [57.5522, -20.3484],
+      COM: [43.3333, -11.6455],
+      SYC: [55.4920, -4.6796],
+      STP: [6.6131, 0.1864],
+      CPV: [-23.6052, 15.1201],
+      GMB: [-15.3101, 13.4432],
+      DJI: [42.5903, 11.8251],
+      SWZ: [31.4659, -26.5225],
+      // 북아메리카 · 카리브해
+      BRB: [-59.5432, 13.1939],
+      GRD: [-61.6790, 12.1165],
+      LCA: [-60.9789, 13.9094],
+      VCT: [-61.2872, 13.2528],
+      ATG: [-61.7964, 17.0608],
+      KNA: [-62.7830, 17.3578],
+      DMA: [-61.3710, 15.4150],
+      TTO: [-61.2225, 10.6918],
+      JAM: [-77.2975, 18.1096],
+      BHS: [-77.3963, 25.0343],
+      BLZ: [-88.4976, 17.1899],
+      // 오세아니아
+      NRU: [166.9315, -0.5228],
+      TUV: [179.1942, -8.5167],
+      MHL: [171.1845, 7.1315],
+      KIR: [173.0176, 1.3382],
+      FSM: [158.1611, 6.9248],
+      TON: [-175.1982, -21.1790],
+      WSM: [-172.1046, -13.7590],
+      PLW: [134.5825, 7.5150],
+      FJI: [178.0650, -17.7134],
+      SLB: [160.1562, -9.6457],
+      VUT: [166.9592, -15.3767]
+    };
+
     /*************************************************************************
      * 2. 애플리케이션 전역 상태 및 색상/대륙 상수
      *************************************************************************/
@@ -1021,7 +1095,19 @@
     /*************************************************************************
      * 5. D3.js 인터랙티브 세계 지도 (Choropleth Map)
      *************************************************************************/
-    let mapSvg, mapG, mapZoom, mapPaths;
+    let mapSvg, mapG, mapZoom, mapPaths, mapMarkers;
+
+    function updateMarkerScale(k = 1) {
+      if (!mapMarkers) return;
+      const dotRadius = Math.max(1.3, 4.2 / Math.pow(k, 0.72));
+      const strokeW = Math.max(0.3, 1.1 / Math.pow(k, 0.72));
+      const hitRadius = Math.max(2.5, 13 / k);
+      mapMarkers.select('.marker-dot')
+        .attr('r', dotRadius)
+        .attr('stroke-width', strokeW);
+      mapMarkers.select('.marker-hit')
+        .attr('r', hitRadius);
+    }
 
     async function initWorldMap() {
       const loadingEl = document.getElementById('map-loading');
@@ -1047,18 +1133,26 @@
 
         mapG = mapSvg.append('g');
 
-        // 줌 설정
+        // 줌 설정 (유럽·카리브해 초소형 국가도 정밀하게 탭할 수 있도록 최대 18배 확대)
         mapZoom = d3.zoom()
-          .scaleExtent([1, 8])
+          .scaleExtent([1, 18])
           .translateExtent([[0, 0], [width, height]])
           .on('zoom', (event) => {
             mapG.attr('transform', event.transform);
+            updateMarkerScale(event.transform.k);
           });
 
         mapSvg.call(mapZoom);
 
         // 국가 패스 렌더링 (남극 제외: id "010")
         const filteredGeo = countriesGeo.filter(f => String(f.id).padStart(3, '0') !== '010');
+
+        // 폴리곤으로 정상 표시되는 국가 목록 수집
+        const matchedIso3 = new Set();
+        filteredGeo.forEach(f => {
+          const c = resolveCountryFromFeature(f);
+          if (c) matchedIso3.add(c.iso3);
+        });
 
         mapPaths = mapG.selectAll('path')
           .data(filteredGeo)
@@ -1088,12 +1182,75 @@
             }
           });
 
+        // 110m 지도에 누락된 초소형·섬나라 전체에 인터랙티브 원형 핀 렌더링
+        const missingCountries = COUNTRIES
+          .filter(c => !matchedIso3.has(c.iso3) && MICROSTATE_COORDS[c.iso3])
+          .map(c => {
+            const projected = projection(MICROSTATE_COORDS[c.iso3]);
+            return projected ? { country: c, x: projected[0], y: projected[1] } : null;
+          })
+          .filter(Boolean);
+
+        const markerLayer = mapG.append('g').attr('class', 'micro-markers-layer');
+        const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
+
+        mapMarkers = markerLayer.selectAll('g.micro-marker')
+          .data(missingCountries)
+          .join('g')
+          .attr('class', 'micro-marker')
+          .attr('transform', d => `translate(${d.x}, ${d.y})`)
+          .on('mouseenter', function(event, d) {
+            showMapTooltip(event, d.country, d.country.en);
+          })
+          .on('mousemove', function(event) {
+            moveMapTooltip(event);
+          })
+          .on('mouseleave', function() {
+            hideMapTooltip();
+          })
+          .on('click', function(event, d) {
+            event.stopPropagation();
+            selectMapCountry(d.country.iso3);
+          });
+
+        // 태블릿 터치를 위한 투명 확장 히트 영역
+        mapMarkers.append('circle')
+          .attr('class', 'marker-hit')
+          .attr('r', 13)
+          .attr('fill', 'transparent');
+
+        // 실제 표시되는 인구밀도 색상 핀
+        mapMarkers.append('circle')
+          .attr('class', 'marker-dot')
+          .attr('r', 4.2)
+          .attr('fill', d => getColorForDensity(d.country.density))
+          .attr('stroke', strokeColor)
+          .attr('stroke-width', 1.1);
+
+        updateMarkerScale(1);
         loadingEl.classList.add('hidden');
       } catch (err) {
         console.error('World map load error:', err);
         loadingEl.classList.add('hidden');
         errorEl.classList.remove('hidden');
         errorEl.classList.add('flex');
+      }
+    }
+
+    function updateMapColors() {
+      const strokeColor = document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff';
+      if (mapPaths) {
+        mapPaths
+          .attr('fill', d => {
+            const country = resolveCountryFromFeature(d);
+            return getColorForDensity(country ? country.density : null);
+          })
+          .attr('stroke', strokeColor);
+      }
+      if (mapMarkers) {
+        mapMarkers.select('.marker-dot')
+          .attr('fill', d => getColorForDensity(d.country.density))
+          .attr('stroke', strokeColor);
       }
     }
 
@@ -1179,6 +1336,9 @@
           return c && c.iso3 === iso3;
         });
       }
+      if (mapMarkers) {
+        mapMarkers.classed('selected-country', d => d.country.iso3 === iso3);
+      }
 
       updateMapPreviewBar();
     }
@@ -1207,6 +1367,7 @@
       state.previewIso3 = null;
       document.getElementById('map-preview-bar').classList.add('hidden');
       if (mapPaths) mapPaths.classed('selected-country', false);
+      if (mapMarkers) mapMarkers.classed('selected-country', false);
     }
 
     /*************************************************************************
